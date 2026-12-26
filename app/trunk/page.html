@@ -1495,6 +1495,7 @@ function serverView() {
         '<div class="row">' +
         btn(ready ? 'Change server…' : 'Set up server…', 'change', 'strong') +
         btn('Check settings', 'check') +
+        (sfu.base || sfu.group || sfu.configured ? btn('Clear server…', 'clearServer', 'danger') : '') +
         '</div>',
       ready ? badges('Configured') : '<span class="badge off">Setup needed</span>',
       'The default server for party lines you host. Lines with their own server keep that setting.'
@@ -1527,6 +1528,25 @@ async function checkSettings() {
   );
 }
 
+async function checkCurrentServer() {
+  const current = await read('sfu');
+  requireValue(
+    ['base', 'group', 'configured'].every(k => current[k] === data.sfu[k]),
+    'The server changed elsewhere. Close and refresh before editing.'
+  );
+}
+function clearServer() {
+  confirmAction(
+    'Clear the default call server?',
+    'This removes the address, group and signing key for all apps using Trunk. You’ll need the key to reconnect. Direct call settings and servers set on individual lines stay in place.',
+    'Clear server',
+    async () => {
+      await checkCurrentServer();
+      await save('set-sfu', { base: '', group: '', key: '' }, 'sfu', s => !s.base && !s.group && !s.configured);
+      await done('Default call server cleared');
+    }
+  );
+}
 function changeServer(seed = data.sfu, entries = null) {
   modal(
     'Call server',
@@ -1600,11 +1620,7 @@ function reviewServer(server, entries = null) {
       (update && !entries.length ? note('Without STUN and TURN, some direct calls may fail.') : ''),
     'Save server',
     async () => {
-      const current = await read('sfu');
-      requireValue(
-        ['base', 'group', 'configured'].every(k => current[k] === data.sfu[k]),
-        'The server changed elsewhere. Close and refresh before editing.'
-      );
+      await checkCurrentServer();
       if (update) await checkRelays();
       await save(
         'set-sfu',
@@ -2473,6 +2489,7 @@ const views = {
 };
 const actions = {
   change: () => changeServer(),
+  clearServer,
   check: checkSettings,
   copyServer: () => copy(data.sfu.base, 'Address'),
   relays: () => editRelays(data.ice),

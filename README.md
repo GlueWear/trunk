@@ -145,7 +145,7 @@ Open the Trunk tile or `/apps/trunk` on your ship. The settings page uses wire 1
 
 | Section | Reads from `/~/scry/trunk/` | What you can do |
 | --- | --- | --- |
-| Call server | `sfu.json`, `ice.json` | See the current endpoint, group and key status. Switch servers or edit STUN and TURN separately. |
+| Call server | `sfu.json`, `ice.json` | See the current endpoint, group and key status. Switch or clear the default server. Edit STUN and TURN separately. |
 | Call access | `policy.json` | Choose who may ring and manage allowed and blocked ships. |
 | Party lines | `rooms.json`, `lines.json`, `guests.json` | Manage hosted lines, members and listening permissions. See lines hosted elsewhere. |
 | Guest links | `guests.json`, `rooms.json`, `sfu.json` | Make, share and revoke invites and permanent links. Set the public ship address for app links. |
