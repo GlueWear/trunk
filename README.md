@@ -15,7 +15,7 @@ Trunk is an agent, not a library. Your app talks to it over the eyre channel lik
 **1. Check the wire before anything else.**
 
 ```
-GET /~/scry/trunk/version.json   ->  {"wire":19}
+GET /~/scry/trunk/version.json   ->  {"wire":21}
 ```
 
 A missing scry means no desk, or one too old to say. A number lower than yours means the ship needs updating. Say so. Otherwise your pokes are refused by gall, and every control in your UI looks dead for no visible reason. `lib/trunk-json.hoon` is the source of truth for every shape below, and clients mirror it by hand.
@@ -38,7 +38,11 @@ A missing scry means no desk, or one too old to say. A number lower than yours m
 {"recv": {"from": "~zod", "sig": {"ring": {"id": "..."}}}}
 ```
 
-`from` is the ames source, not a claim in the payload. The SDP should be complete, so gather ICE before you send it. There is no trickling over ames. Advertise your ship's ICE servers from `/~/scry/trunk/ice.json`.
+`from` is the ames source, not a claim in the payload. The SDP should be complete, so gather ICE before you send it. There is no trickling over ames.
+
+A client that opens `/calls` while a ship is ringing gets that `ring`, and then its `offer` if it has come (wire 21). So an app started to answer a call can answer it, though both came before it was watching. The ship keeps each caller's newest ring for a minute, or until either side settles it or you block the caller. This happens on every new watch, so a client that opens a second one can hear the same `ring` twice. Ignore a `ring` for a call you already have or have declined. An offer over 64 KB is not kept. Before wire 21 each came once, to whoever was watching.
+
+Advertise your ship's ICE servers from `/~/scry/trunk/ice.json`.
 
 ### A party line
 
@@ -180,6 +184,10 @@ A guest's Galène username is `guest-` and 24 hex digits, never an `@p`, and a r
 
 [`docs/guest-seats.md`](docs/guest-seats.md) has the whole design, and starts with how to run a recurring meeting.
 
+### Call events for other apps (wire 20)
+
+Another agent on the ship can hear who is ringing, when a call is settled, and which party lines are open and who is on them. It watches `/events/<agent>` on `%trunk`, and the owner switches it on, or removes it, at `/apps/trunk`, under "Apps that hear calls". It never gets an offer, a ticket or a link. [`docs/call-events.md`](docs/call-events.md) has the facts and the rules for app authors.
+
 ### Three things that will bite you
 
 - **A ticket is a fact every device of the ship sees.** Only the device that asked may act on it, or a desktop joining drags the phone onto the line too. That makes one person twice in the roster, and a second stream that is nobody talking.
@@ -268,12 +276,13 @@ gen/test-*.hoon            checks to run on a ship: test-push, test-guest and te
 gen/test-roster.hoon       a probe of the group-roster parser, which answers [%parsed ...]
 gen/token.hoon             mints a Galène token by hand, to test the signing path
 gen/trunk/policy.hoon      prints who may ring this ship
-tests/                     offline suites for the libraries, run by scripts/offline-tests.sh
+tests/                     offline suites for the libraries and the agent, run by scripts/offline-tests.sh
 scripts/                   offline tests, live ship checks and a deploy to a dev fleet ship
 test/browser/              end-to-end checks of the pages, in headless Chromium
 sidecar/                   coturn + Galène, and the listen page
 docs/design.md             how it works and why
 docs/notifications.md      how other apps send notifications through trunk
+docs/call-events.md         how other apps hear who is ringing and who is on a line
 docs/guest-seats.md        calls with people who have no ship, and recurring meetings
 AGENTS.md                  notes for coding agents working on trunk
 TESTING.md                 how to test trunk on the dev platform's fleet

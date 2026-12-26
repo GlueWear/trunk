@@ -164,6 +164,12 @@
   </section>
 
   <section>
+    <h2>Apps that hear calls</h2>
+    <p>An app on this ship can be told who is calling you, when a call is answered or ends, which party lines open and close, and who is on them. It cannot answer or join a call. Each app that has asked shows here, switched off until you turn it on. Remove one you no longer have. If it is still here, it can ask again.</p>
+    <div id="listeners"></div>
+  </section>
+
+  <section>
     <h2>Devices</h2>
     <div id="devices"></div>
   </section>
@@ -263,13 +269,17 @@ function until(secs) {
 }
 
 async function loadGuests() {
+  const ask = ++guestAsk;
   let g, rooms;
   try {
     [g, rooms] = await Promise.all([scry('guests.json'), scry('rooms.json')]);
   } catch (e) {
+    if (ask !== guestAsk) return;
     banner('Could not load your guest links.', null, 'guests');
     return;
   }
+  // a newer ask will show what an action changed; this answer may not
+  if (ask !== guestAsk) return;
   if (bannerBy === 'guests') banner('');
   // a rebuild closes an open picker and loses a button's "Copied", so
   // rebuild only when something changed
@@ -376,6 +386,37 @@ async function loadGuests() {
     row.append(lab, on);
     hosts.append(row);
   }
+
+  const listeners = $('listeners');
+  listeners.replaceChildren();
+  const heard = g.listeners || [];  // none before wire 20
+  if (!heard.length) listeners.append(el('div', 'empty', 'No app has asked to hear calls.'));
+  for (const a of heard) {
+    const row = el('div', 'row');
+    const lab = el('label', null, a.agent);
+    lab.htmlFor = 'listener-' + a.agent;
+    if (a.agent === 'grubbery') lab.append(el('span', 'hint', 'This lets every grubbery app that may read them hear your calls.'));
+    if (a.agent === 'spider') lab.append(el('span', 'hint', 'This lets every thread on your ship hear your calls.'));
+    const on = el('input');
+    on.type = 'checkbox';
+    on.id = 'listener-' + a.agent;
+    on.checked = a.allowed;
+    on.onchange = async () => {
+      on.disabled = true;
+      await act({ 'app-events': { agent: a.agent, allow: on.checked } });
+      reloadGuests();
+    };
+    const remove = el('button', null, 'Remove');
+    remove.setAttribute('aria-label', 'Remove ' + a.agent);
+    remove.onclick = async () => {
+      remove.disabled = true;
+      await act({ 'app-events-forget': a.agent });
+      reloadGuests();
+    };
+    row.append(lab, on, remove);
+    listeners.append(row);
+  }
+
   if (!typing) $('g-public').value = g.origin || '';
   $('g-public-http').hidden = !/^http:/.test(g.origin || '');
 }
@@ -417,6 +458,7 @@ async function loadGroups() {
 let hosted = [];
 let linked = new Set();  // the permanent links' codes
 let lastGuests = '';
+let guestAsk = 0;        // the latest loadGuests
 let shown = new Set();   // the link codes on screen
 let justMade = false;    // the next rebuild follows a Make
 let making = false;      // a Make is running, so a rebuild leaves its button off
