@@ -275,6 +275,10 @@
       ::  the owner's switch for one app's calls. `agent` is the app's
       ::  id: the agent, or '<agent>/<name>' for one that names itself.
       [%app-hosting agent=@t allow=?]
+      ::  the owner's switch for one agent's call events (wire 20), which
+      ::  it hears on /events/<agent>. A switch is a whole agent's, so
+      ::  %grubbery's covers every grubbery app.
+      [%app-events agent=@t allow=?]
       ::  the ship's public address, such as 'https://urbit.example', or
       ::  '' for none (wire 19). An app's link names it, so the call
       ::  server's page knows where to get a guest's ticket.

@@ -164,6 +164,12 @@
   </section>
 
   <section>
+    <h2>Apps that hear calls</h2>
+    <p>An app on this ship can be told who is calling you, when a call is answered or ends, which party lines open and close, and who is on them. It cannot answer or join a call. Each app that has asked shows here, switched off until you turn it on.</p>
+    <div id="listeners"></div>
+  </section>
+
+  <section>
     <h2>Devices</h2>
     <div id="devices"></div>
   </section>
@@ -376,6 +382,28 @@ async function loadGuests() {
     row.append(lab, on);
     hosts.append(row);
   }
+
+  const listeners = $('listeners');
+  listeners.replaceChildren();
+  if (!g.listeners.length) listeners.append(el('div', 'empty', 'No app has asked to hear calls.'));
+  for (const a of g.listeners) {
+    const row = el('div', 'row');
+    const lab = el('label', null, a.agent);
+    lab.htmlFor = 'listener-' + a.agent;
+    if (a.agent === 'grubbery') lab.append(el('span', 'hint', 'This lets every grubbery app that may read them hear your calls.'));
+    const on = el('input');
+    on.type = 'checkbox';
+    on.id = 'listener-' + a.agent;
+    on.checked = a.allowed;
+    on.onchange = async () => {
+      on.disabled = true;
+      await act({ 'app-events': { agent: a.agent, allow: on.checked } });
+      reloadGuests();
+    };
+    row.append(lab, on);
+    listeners.append(row);
+  }
+
   if (!typing) $('g-public').value = g.origin || '';
   $('g-public-http').hidden = !/^http:/.test(g.origin || '');
 }

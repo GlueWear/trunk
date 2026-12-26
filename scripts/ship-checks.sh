@@ -12,19 +12,23 @@
 #            close its own app room, which then shows in /x/guests as
 #            spider/<name>, switched off; it may not change a setting
 #            (AGENTS.md, "Security invariants")
+#   events   that agent may watch /events/spider, and shows in /x/guests
+#            switched off. It hears nothing until the owner switches it
+#            on, and then a ring and never an offer. It may not watch
+#            /calls or another agent's path, nor switch itself on.
 #   marc     grubbery's kernel marc for %trunk-action on the ship is
 #            docs/grubbery-trunk-action.hoon (needs hoon-development's
 #            bridge/u; tests/lib/grubbery-marc.hoon checks the file
 #            nests in action:trunk)
 #
 # The allow check leaves an app (spider/probe) on the trunk page with
-# no rooms, so run it on a ship you reset afterwards (fleet reset <set>
+# no rooms, and the events check leaves spider listed, so run it on a ship you reset afterwards (fleet reset <set>
 # compiled). Each read is guarded by a %cu scry first: a .^ that misses
 # on vere 4.6 cancels every thread on the ship. Exit 0 all passed, 1 a
 # check failed, 2 the ship did not answer.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-(($# == 2)) || { sed -n '2,26p' "$0"; exit 2; }
+(($# == 2)) || { sed -n '2,30p' "$0"; exit 2; }
 pier=${1%/} url=${2%/}
 [[ "$(cd "$pier" 2>/dev/null && pwd -P)" == "$HOME"/fleet/piers/* ]] || { echo "$pier is not a fleet pier" >&2; exit 2; }
 [[ "$url" =~ ^http://(localhost|127\.0\.0\.1):[0-9]+$ ]] || { echo "$url is not localhost" >&2; exit 2; }
@@ -115,6 +119,43 @@ is "$(probe)" "true party" "switched on, the open makes room party"
 out=$(poke '[%app-room-close-as %probe %party]')
 acked "$out" || bad "allow: the close: ${out:0:200}"
 is "$(probe)" "true -" "the close removes it"
+
+# events
+watch() { # path [then]: watch %trunk there from a thread, then answer
+  # the first fact, or whatever [then] does after it, as JSON text
+  khan "$HEAD$(built s /sur/trunk/hoon);<  ~  bind:m  (watch-our /w %trunk $1)  ;<  c=cage  bind:m  (take-fact /w)  ${2:-}(pure:m !>((en:json:html !<(json q.c))))"
+}
+signal() { # sig: a step of a thread that has us sent it
+  echo ";<  ~  bind:m  (poke [our.bowl %trunk] [%trunk-signal (slap s (ream (crip \"\`sig\`$1\")))])  "
+}
+# an offer, then a ring: the next fact is the ring, or the thread times out
+RING="$(signal '[%offer %probe %sdp %fpr]')$(signal '[%ring %probe]');<  c=cage  bind:m  ((set-timeout ,cage) ~s3 (take-fact /w))  "
+listed() { # is spider in /x/guests' listeners, and allowed
+  scry guests | python3 -I -c '
+import sys, json
+print(next((str(a["allowed"]).lower() for a in json.load(sys.stdin)["listeners"] if a["agent"] == "spider"), "none"))' 2>/dev/null
+}
+has() { # output text what
+  [[ "$1" == *"$2"* ]] && ok "events: $3" || bad "events: $3: ${1:0:300}"
+}
+for p in /calls /events/other; do
+  out=$(watch "$p")
+  [[ -n "$out" && "$out" != '[0 %avow 0 '* ]] && ok "events: another agent may not watch $p" ||
+    bad "events: another agent watched $p: ${out:0:200}"
+done
+[[ "$(listed)" == none ]] && ok "events: spider is not listed before it asks" || bad "events: spider is listed already"
+has "$(watch /events/spider)" '{"access":{"allowed":false}}' "a first watch is told it is off"
+[[ "$(listed)" == false ]] && ok "events: and is listed, switched off" || bad "events: spider is '$(listed)', not off"
+out=$(poke '[%app-events %spider &]')
+refused "$out" && ok "events: another agent may not switch itself on" ||
+  bad "events: %app-events from another agent: ${out:0:200}"
+has "$(watch /events/spider "$RING")" timeout "switched off, a ring is not heard"
+code=$(owner '{"app-events":{"agent":"spider","allow":true}}')
+[[ "$code" == 2* && "$(listed)" == true ]] && ok "events: the owner switches spider on ($code)" ||
+  bad "events: the owner's app-events answered ${code:-nothing}, spider is '$(listed)'"
+has "$(watch /events/spider "$RING")" '{"recv":{"from":"~rud","sig":{"ring":{"id":"probe"}}}}' "switched on, the ring is heard and the offer before it is not"
+code=$(owner '{"app-events":{"agent":"spider","allow":false}}')
+has "$(watch /events/spider "$RING")" timeout "switched off again ($code), nothing is heard"
 
 # marc (the header comment may differ: it says where the copy came from)
 code_of() { grep -v '^ *::' | sed '/^$/d'; }
