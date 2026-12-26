@@ -33,7 +33,7 @@ Refresh `compiled` after a deploy that tests should start from: `$F snap trunk c
 ## Offline tests (no ship)
 
 ```sh
-scripts/offline-tests.sh                 # 6 suites, 18 tests, about 15 s
+scripts/offline-tests.sh                 # 7 suites, 21 tests, about 20 s
 scripts/offline-tests.sh trunk-json      # one suite
 python3 scripts/hoon-test-kit/offline-test.py tests/lib/trunk-jwt.hoon test-speaker   # one arm
 ```
@@ -46,8 +46,24 @@ The suites in `tests/lib/` run through `vere eval` with the kit's `offline-test.
 | `trunk-jwt` | two Galène tokens (speaker and listener) pinned byte for byte. Both were checked outside Hoon with Python's `hmac`. The signature verifies and the claims decode. Also `+unix-secs`. |
 | `trunk-json` | `+roster-from-json`: both schema generations, the admin rules, bad keys and values skipped, unknown shapes giving `~`. `+heard`: the updates an agent on `/events` hears, and those it never does. |
 | `grubbery-marc` | `docs/grubbery-trunk-action.hoon` nests in `action:trunk` (what trunk's `!<` needs), a case trunk lacks fails that check, and each of the seven actions comes through unchanged. |
+| `trunk-events` (in `tests/app/`) | who hears a call, with the whole agent and random events. See "Fuzzing the agent" below. |
 
-The ship run is the verdict.
+The ship run is the verdict, except for `trunk-events`, which runs only offline.
+
+### Fuzzing the agent
+
+`tests/app/trunk-events.hoon` drives `app/trunk.hoon` itself with a made-up bowl, through `scripts/agent-offline.sh`, which puts empty cords in place of the pages. Random runs of watches, switches, blocks, signals, room messages and HTTP actions go into the agent beside a small model written apart from it. After each event the suite checks that the agent crashed only when it should, that `/calls` got the right updates, that `/events/<agent>` got just the copies it may have, and that the list of agents and the known lines match the model. It also checks that no SDP or ticket text reaches an agent. Not every event has a prediction for `/calls`, but the copies are checked for all of them.
+
+The random runs have no `%groups` to read, so `test-group-roster-heard` covers a group's roster change on its own, in a mock that answers the scry.
+
+Every choice is a hash of the seed and the step, so a failure's seed and step repeat it. To try more, change `gulf 1 24` (the seeds) in `test-fuzz-events`. Write a seed over 999 with its dots (`1.001`), since a syntax or type error can make `vere eval` hang rather than answer.
+
+`scripts/mutate-events.py` breaks the same code one fault at a time and runs the suites on each. It takes a minute or two. Use it after a change to that code. It exits 1 when any fault survives, and these three are expected to, so read the list:
+
+- no block check in `%shut`, and none in `%on-line`. Blocking a ship drops its known lines, and a blocked ship cannot announce one, so the suite never sees both. Keep the checks: a ship that blocked someone under an older trunk can still hold such a line.
+- `+may-ring` letting a blocked ship ring. Both its callers check the block first.
+
+A few faults do not build, which the runner says. Neither script covers the state migrations or the push code.
 
 ## Ship tests
 

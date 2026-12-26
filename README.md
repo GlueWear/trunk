@@ -272,7 +272,7 @@ gen/test-*.hoon            checks to run on a ship: test-push, test-guest and te
 gen/test-roster.hoon       a probe of the group-roster parser, which answers [%parsed ...]
 gen/token.hoon             mints a Galène token by hand, to test the signing path
 gen/trunk/policy.hoon      prints who may ring this ship
-tests/                     offline suites for the libraries, run by scripts/offline-tests.sh
+tests/                     offline suites for the libraries and the agent, run by scripts/offline-tests.sh
 scripts/                   offline tests, live ship checks and a deploy to a dev fleet ship
 test/browser/              end-to-end checks of the pages, in headless Chromium
 sidecar/                   coturn + Galène, and the listen page
