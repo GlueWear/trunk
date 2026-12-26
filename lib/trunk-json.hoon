@@ -55,6 +55,8 @@
 ::                           "speak":true}}
 ::            {"app-hosting":{"agent":"mud-world","allow":true}}
 ::                              (or "grubbery/calendar", wire 18)
+::            {"app-events":{"agent":"mud-world","allow":true}} (wire 20)
+::            {"app-events-forget":"mud-world"}  (wire 20)
 ::            {"set-origin":"https://urbit.example"}  ("" for none,
 ::                                                    wire 19)
 ::    sig     {"ring":{"id":i}} | {"offer":{"id":i,"sdp":s,"fpr":f}}
@@ -118,9 +120,18 @@
 ::  /x/guests is {"invites":[<guest-invite's object>],
 ::  "links":[<guest-link's object>],
 ::  "apps":[{"agent":a,"allowed":false,"rooms":[r]}],
-::  "origin":"https://urbit.example"} (origin since wire 19).
+::  "origin":"https://urbit.example",
+::  "listeners":[{"agent":a,"allowed":false}]} (origin since wire 19,
+::  listeners since wire 20).
 ::  Apps' links are not in /x/guests, so an app link's code is only in
 ::  its URL.
+::
+::  Call events (wire 20). An agent the owner lets hear them gets these
+::  updates on /events/<agent>, as %json facts of the shapes above:
+::  "recv" with a "ring" or a "hangup", "handled", "open", "shut" and
+::  "on-line". It is also told where it stands, when it starts to watch
+::  and whenever the owner's switch moves:
+::    access  {"access":{"allowed":false}}
 /-  trunk
 /+  trunk-guest
 |%
@@ -224,6 +235,8 @@
       [%guest-link (ot ~[code+so name+so speak+bo])]
       ::  `agent` is the app's id: the agent, or '<agent>/<name>' (wire 18)
       [%app-hosting (ot ~[agent+so allow+bo])]
+      [%app-events (ot ~[agent+so allow+bo])]
+      [%app-events-forget so]
       [%set-origin so]
       [%set-call-mode (su (perk %open %allow ~))]
       [%allow ship-from-json]
@@ -406,6 +419,24 @@
       ['speak' b+speak]
   ==
 ::
+::  +heard: an update as an agent on /events hears it, or ~ for one
+::  that stays on /calls. An offer or an accept carries SDP, which
+::  shows IP addresses, and tickets, invites and links are bearer
+::  secrets, so name only what is safe here, and never drop the default.
+++  heard
+  |=  u=update:trunk
+  ^-  (unit json)
+  ?+  -.u  ~
+    %recv  ?.(?=(?(%ring %hangup) -.sig.u) ~ `(update-to-json u))
+    ?(%handled %open %shut %on-line)  `(update-to-json u)
+  ==
+::
+::  +access-to-json: whether an agent on /events may hear call events
+++  access-to-json
+  |=  allowed=?
+  ^-  json
+  (frond:enjs:format 'access' (frond:enjs:format 'allowed' b+allowed))
+::
 ::  +guests-to-json: /x/guests, for the trunk page and Talon
 ++  guests-to-json
   |=  $:  invites=(map @t invite:trunk)
@@ -413,11 +444,16 @@
           apps=(map [app=@t room=@t] app-room:trunk)
           hosts=(map @t ?)
           origin=@t
+          listeners=(map @t ?)
       ==
   ^-  json
   =,  enjs:format
   %-  pairs
   :~  [%origin s+origin]
+      :-  %listeners
+      :-  %a
+      %+  turn  ~(tap by listeners)
+      |=([agent=@t on=?] (pairs ~[[%agent s+agent] [%allowed b+on]]))
       :-  %invites
       a+(turn ~(tap by invites) |=([c=@t i=invite:trunk] (invite-to-json c i)))
       :-  %links

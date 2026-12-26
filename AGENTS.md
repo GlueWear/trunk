@@ -1,6 +1,6 @@
 # Notes for coding agents
 
-Read the README first for what trunk is and its wire, `docs/design.md` for how it fits together, and `docs/notifications.md` for the notification API other apps use. This file is what you need to change the code safely.
+Read the README first for what trunk is and its wire, `docs/design.md` for how it fits together, `docs/notifications.md` for the notification API other apps use, and `docs/call-events.md` for the call events they can hear. This file is what you need to change the code safely.
 
 ## Layout
 
@@ -43,6 +43,7 @@ Read the README first for what trunk is and its wire, `docs/design.md` for how i
 
 - `%trunk-action` is accepted only from our own ship. Another agent may send `push-notice`, `push-notice-as`, the `app-*` room and link actions and their `-as` forms, and nothing else. Every other action, settings, invites and the device registry included, needs `+by-owner`. Keep that allowlist at the top of the `%trunk-action` arm, which the page's action route goes through too.
 - An app reaches only its own rooms. App rooms are keyed by the app's id, the agent gall names in `sap.bowl` or `<agent>/<name>` for an app that agent names, and `/app/<agent>` and `/app/<agent>/<name>` admit only that agent. Which of a host agent's apps may use which name is that agent's to enforce.
+- `/events/<agent>` (wire 20) admits only that agent, and gives it nothing but its `access` until the owner switches it on. What it then hears is what `+heard` in `lib/trunk-json.hoon` names. Offers and answers show IP addresses, and tickets, invites and links are bearer secrets, so keep that arm's default `~` and never add those to it. `tests/lib/trunk-json.hoon` checks both sides.
 - A guest's Galène `sub` is a guest id, `guest-` and 24 hex digits. It never starts with `~`. A link guest's id is the hash of a secret only their page holds (`+id-of`), so nobody else can rejoin as them. An app guest's id is one trunk makes. Neither a guest nor an app ever names an id.
 - `/calls` carries invite codes, listen links and our own tickets, so only the owner's sessions (`+by-owner`) may watch it. An app gets its answers on `/app/<agent>`.
 - Only our own ship sets a line's own SFU. A line another ship opens on ours runs on our SFU, under a name that is one clean URL segment, and a remote admin's `%configure` cannot move it to another server. A room's own SFU key never leaves through a scry. `%configure-room` refuses a key that is not base64url, as `%set-sfu` does.
