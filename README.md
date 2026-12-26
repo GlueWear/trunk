@@ -156,7 +156,7 @@ Open the Trunk tile or `/apps/trunk` on your ship. The settings page uses wire 1
 
 Changing the call server requires a new signing key. Trunk never reveals the saved one. Keep the old provider's details if you plan to switch back. The page checks the saved address, group and presence of a key. Only a call can establish that the key works. Direct call settings stay unchanged unless you edit them. The two writes are separate. If the second fails, check the saved server before retrying the direct call settings.
 
-With Tlon installed, the page looks up names and pictures through `%contacts`. The ship name stays visible and the page draws its sigil locally if the picture is missing. A group can supply a new line's roster. Manage that roster in Tlon. The page preserves any custom call server and role restrictions on existing lines.
+The page draws sigils locally and keeps ship names visible. With Tlon installed it also shows nicknames from `%contacts`. It never loads an image URL supplied by a contact. A group can supply a new line's roster. Manage that roster in Tlon. The page preserves any custom call server and role restrictions on existing lines.
 
 The switches are one more `trunk-action`. Channel posts are `all` (every one `%activity` marks notified), `mentions` or `none`. A thread reply needs its chat's switch and `replies` both. `notices` covers alerts from other agents. An upgrade starts with everything on, which is how wire 11 behaved.
 

@@ -1,4 +1,4 @@
-// Browser check for the owner page with intercepted wire 19 responses.
+// Browser check for the owner page with intercepted Trunk responses.
 // No real endpoints, credentials, push deliveries or ship writes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -63,7 +63,9 @@ const state = {
 };
 
 let refuse,
+  failRead,
   signedOut = false;
+const images = [];
 function apply(body) {
   const [[key, v]] = Object.entries(body);
   actions.push(body);
@@ -158,6 +160,7 @@ function apply(body) {
 async function respond(req) {
   const url = new URL(req.url()),
     path = url.pathname;
+  if (req.resourceType() === 'image') images.push(req.url());
   if (url.origin !== origin) throw Error('Unexpected host');
   const json = value => req.respond({ contentType: 'application/json', body: JSON.stringify(value) });
   if (path === '/apps/trunk') return req.respond({ contentType: 'text/html', body: html });
@@ -171,17 +174,18 @@ async function respond(req) {
   }
   if (path === '/~/scry/groups/v2/groups.json') return json({ '~nec/club': { meta: { title: 'Club' } } });
   if (path === '/~/scry/contacts/v1/self.json')
-    return json({ nickname: { value: 'Owner' }, avatar: { value: '/image' } });
-  if (path === '/image')
-    return req.respond({
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="20"/>',
-    });
+    return json({ nickname: { value: 'Owner' }, avatar: { value: '/profile-image' } });
   if (path === '/~/scry/contacts/v1/contact/~nec.json')
-    return json({ nickname: { value: '<b>Friend</b>' }, avatar: { value: '/missing' } });
-  if (path.startsWith('/~/scry/contacts/') || path === '/missing') return req.respond({ status: 404 });
+    return json({ nickname: { value: '<b>Friend</b>' }, avatar: { value: origin + '/contact-image' } });
+  if (path === '/~/scry/contacts/v1/contact/~bud.json')
+    return json({ nickname: 'Buddy', avatar: 'https://outside.test/redirect' });
+  if (path.startsWith('/~/scry/contacts/')) return req.respond({ status: 404 });
   const match = path.match(/^\/~\/scry\/trunk\/(\w+)\.json$/);
   if (!match || !(match[1] in state)) throw Error('Unexpected request ' + path);
+  if (failRead === match[1]) {
+    failRead = null;
+    return req.respond({ status: 503 });
+  }
   return json(state[match[1]]);
 }
 p.setDefaultTimeout(4000);
@@ -193,6 +197,16 @@ p.on('request', req =>
   })
 );
 await p.setRequestInterception(true);
+// Drive the page's actual interval without waiting 15 seconds per poll.
+await p.evaluateOnNewDocument(() => {
+  const interval = window.setInterval;
+  window.setInterval = (fn, ms, ...args) => {
+    if (ms !== 15000) return interval(fn, ms, ...args);
+    window.tick = fn;
+    return 1;
+  };
+});
+const tick = () => p.evaluate(() => window.tick());
 await p.evaluateOnNewDocument(() =>
   Object.defineProperty(navigator, 'clipboard', {
     value: {
@@ -242,10 +256,26 @@ try {
   await p.setViewport({ width: 1110, height: 754 });
   await p.goto(origin + '/apps/trunk');
   await ready();
-  await wait('#ship img');
+  await wait('#ship .nickname');
+  assert(await p.$('#ship svg.sigil'));
   assert.match(await content('#ship'), /~zod/);
   assert.match(await content('main'), /first\.test/);
   assert(!(await content('body')).includes('kept-password'));
+  failRead = 'sfu';
+  await tick();
+  await wait('#banner button');
+  assert.match(await content('main'), /first\.test/);
+  await tick();
+  await p.waitForSelector('#banner', { hidden: true });
+  failRead = 'sfu';
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await wait('#banner button');
+  state.sfu.base = 'https://recovered.test';
+  await tick();
+  await p.waitForFunction(() => document.querySelector('main').innerText.includes('recovered.test'));
+  assert.equal(await p.$eval('#banner', e => e.hidden), true);
+  assert.deepEqual(actions, []);
+  console.log('ok  failed refresh keeps settings and recovers with unchanged or updated data');
   await setup('https://second.test/');
   await submit();
   assert(!(await content('dialog')).includes('c2lnbmluZy1rZXk'));
@@ -277,8 +307,13 @@ try {
   console.log('ok  server changes, partial failures and credential handling');
   await go('callers');
   await wait('[data-who="~nec"] .nickname');
+  await wait('[data-who="~bud"] .nickname');
   assert.equal(await content('[data-who="~nec"] .nickname'), '<b>Friend</b>');
   assert(await p.$('[data-who="~nec"] svg.sigil'));
+  assert.equal(await p.$('.identity img'), null);
+  assert.deepEqual(images.filter(url => url !== origin + '/apps/trunk/icon.svg'), []);
+  assert.match(html, /img-src 'self';/);
+  console.log('ok  only local sigils and text, no contact image requests');
   await click('mode:allow');
   assert.equal(state.policy.mode, 'allow');
   await click('addShip:block');
@@ -350,6 +385,11 @@ try {
   assert.match(await content('#banner'), /refused/);
   assert.equal(await p.$eval('[data-do="notify:dm"]', b => b.ariaChecked), 'true');
   state.debug.kinds.club = false;
+  const writes = actions.length;
+  await tick();
+  await p.waitForFunction(() => document.querySelector('[data-do="notify:club"]').ariaChecked === 'false');
+  assert.equal(actions.length, writes);
+  assert.match(await content('#banner'), /refused/);
   await click('notify:dm');
   assert(!state.debug.kinds.dm && !state.debug.kinds.club);
   await p.select('select[name=channel]', 'none');
@@ -388,6 +428,7 @@ try {
   await wait('#banner a');
   assert.equal(await p.$('main [data-do]'), null);
   assert.equal(await content('#ship'), '');
+  assert.deepEqual(images.filter(url => url !== origin + '/apps/trunk/icon.svg'), []);
   assert.deepEqual(errors, []);
   console.log('ok  desktop, mobile and signed out');
 } catch (error) {

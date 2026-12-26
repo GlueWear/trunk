@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https:; form-action 'none'; base-uri 'none'; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'self'">
 <meta name="referrer" content="no-referrer">
 <title>Trunk</title>
 <link rel="icon" href="/apps/trunk/icon.svg">
@@ -79,7 +79,7 @@ aside { background: var(--rail); border-right: 1px solid var(--line); display: f
 #ship { padding: 14px 16px; font-size: 13px; min-height: 70px; }
 .identity { display: flex; align-items: center; flex: 1; gap: 11px; min-width: 0; }
 .face { flex: none; width: 44px; aspect-ratio: 1; border-radius: var(--inner); overflow: hidden; background: var(--hover); }
-.face img, .face svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.face svg { display: block; width: 100%; height: 100%; }
 .names { display: grid; min-width: 0; gap: 1px; }
 .nickname { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .patp { font: 13px/1.45 var(--mono); overflow-wrap: anywhere; user-select: all; }
@@ -1200,26 +1200,13 @@ function sigil(who) {
   );
 }
 
-function avatarUrl(value) {
-  if (!/^(https:\/\/|\/(?!\/))/.test(value)) return '';
-  try {
-    const url = new URL(value, location.origin);
-    if (url.username || url.password) return '';
-    if (value.startsWith('/') && url.origin !== location.origin) return '';
-    return url.href;
-  } catch {
-    return '';
-  }
-}
-
-async function contact(who) {
+// An avatar chosen by a contact could send a request with the owner's
+// session cookie, even via a redirect. Only use text and local sigils.
+async function nickname(who) {
   const path = who === me ? 'self' : 'contact/' + who;
   const card = await json('/~/scry/contacts/v1/' + path + '.json');
-  const value = field => {
-    const text = field?.value ?? field;
-    return typeof text === 'string' ? text.trim() : '';
-  };
-  return { name: value(card?.nickname), picture: avatarUrl(value(card?.avatar)) };
+  const name = card?.nickname?.value ?? card?.nickname;
+  return typeof name === 'string' ? name.trim() : '';
 }
 
 const profiles = new Map();
@@ -1236,34 +1223,23 @@ function identity(who) {
   );
 }
 
-function showProfile(row, profile) {
-  if (!row.isConnected || !profile) return;
-  const label = row.querySelector('.nickname');
-  if (profile.name && profile.name !== row.dataset.who) {
-    label.textContent = profile.name;
-    label.hidden = false;
-  }
-  if (profile.picture) {
-    const photo = new Image();
-    photo.alt = '';
-    photo.referrerPolicy = 'no-referrer';
-    // Keep the sigil in place while loading, or indefinitely if the photo fails.
-    photo.onload = () => row.querySelector('.face').replaceChildren(photo);
-    photo.src = profile.picture;
-  }
-}
 function fillProfiles(container) {
   for (const row of container.querySelectorAll('[data-who]')) {
     const who = row.dataset.who;
     if (!profiles.has(who))
       profiles.set(
         who,
-        contact(who).catch(() => {
+        nickname(who).catch(() => {
           profiles.delete(who);
           return null;
         })
       );
-    profiles.get(who).then(profile => showProfile(row, profile));
+    profiles.get(who).then(name => {
+      if (!row.isConnected || !name || name === who) return;
+      const label = row.querySelector('.nickname');
+      label.textContent = name;
+      label.hidden = false;
+    });
   }
 }
 
@@ -1357,12 +1333,13 @@ async function save(action, value, resource, matches) {
   return actual;
 }
 
-function message(text = '') {
+function message(text = '', kind = 'action') {
   const banner = $('banner');
+  banner.dataset.kind = !text ? '' : text.includes(signedOut) ? 'auth' : kind;
   banner.hidden = !text;
   banner.textContent = text;
   if (!text) return;
-  if (text.includes(signedOut)) {
+  if (banner.dataset.kind === 'auth') {
     const link = document.createElement('a');
     link.href = '/~/login?redirect=/apps/trunk';
     link.textContent = 'Sign in';
@@ -1434,7 +1411,7 @@ async function perform(fn) {
       box.scrollIntoView({ block: 'nearest' });
     } else {
       await refresh(true);
-      if (!$('banner').textContent.includes(signedOut)) message(e.message);
+      if ($('banner').dataset.kind !== 'auth') message(e.message);
     }
   } finally {
     controls.forEach(el => (el.disabled = false));
@@ -2553,10 +2530,15 @@ function unavailable(text) {
     profiles.clear();
     me = null;
     $('ship').replaceChildren();
+  } else if (Object.keys(data).length) {
+    // Keep the last good view and any explanation of a failed write.
+    if ($('banner').dataset.kind !== 'action')
+      message('Couldn’t update settings. Showing the last saved values. Retrying automatically.', 'load');
+    return;
   }
   data = {};
   main.innerHTML = '<div class="page">Settings unavailable.</div>';
-  message(text);
+  message(text, 'load');
 }
 async function refresh(force = false, target = tab) {
   const id = ++generation,
@@ -2579,6 +2561,7 @@ async function refresh(force = false, target = tab) {
     const keys = resources[tab];
     const values = await Promise.all(keys.map(read));
     if (id !== generation || sheet.open) return;
+    if ($('banner').dataset.kind === 'load') message();
     const next = Object.fromEntries(keys.map((key, i) => [key, values[i]]));
     if (!force && main.contains(document.activeElement) && document.activeElement.matches('select')) return;
     if (!force && same(data, next) && tab !== 'guests') return;
@@ -2667,7 +2650,7 @@ $('refresh').onclick = () => {
 };
 refresh(true);
 function poll() {
-  if (!document.hidden && !sheet.open && !busy && !$('banner').textContent) refresh();
+  if (!document.hidden && !sheet.open && !busy && $('banner').dataset.kind !== 'auth') refresh();
 }
 setInterval(poll, 15000);
 document.addEventListener('visibilitychange', poll);

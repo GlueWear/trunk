@@ -9,7 +9,7 @@ npm install
 BROWSER=/usr/bin/chromium node owner.mjs
 ```
 
-This check intercepts requests and supplies wire 19 responses. It covers all eight sections, rejected and partial saves, profile fallbacks, group membership, guest links, the debug report, mobile layout and sign-out. It contacts no ship or call server.
+This check intercepts requests and supplies wire 19 responses. It covers all eight sections, recovery after a failed poll, rejected and partial saves, group membership, guest links, the debug report, mobile layout and sign-out. It checks that contact pictures never trigger an image request. It contacts no ship or call server.
 
 ## End-to-end checks
 
