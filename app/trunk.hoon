@@ -1457,7 +1457,7 @@
       (give 303 ~[['location' '/~/login?redirect=/apps/trunk']] ~)
     ?:  &(get |(=('/apps/trunk' url) =('/apps/trunk/' url)))
       :_  this
-      (give 200 ~[['content-type' 'text/html; charset=utf-8'] ['x-frame-options' 'DENY']] `page)
+      (give 200 ~[['content-type' 'text/html; charset=utf-8'] ['x-frame-options' 'SAMEORIGIN']] `page)
     ?.  &(=(%'POST' method.request.req) =('/apps/trunk/action' url))
       :_(this (give 404 ~ ~))
     =/  type
