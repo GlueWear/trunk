@@ -740,8 +740,10 @@
 ::
 ::  +contact-profile: sender nickname and avatar URL from a %contacts
 ::  scry JSON. Accepts a contact-1 / v0 object, or a contact-page-0
-::  [con, mod] array where mod overrides con.
+::  [con, mod] array where mod overrides con. The sender picks both
+::  fields, so a name over +name-cap bytes is not used.
 ::
+++  name-cap  256
 ++  contact-profile
   |=  jon=json
   ^-  [name=(unit @t) avatar=(unit @t)]
@@ -756,7 +758,7 @@
     =/  mod=(unit json)  ?~(p.jon ~ ?~(t.p.jon ~ `i.t.p.jon))
     :-  (pick (biff mod |=(j=json (contact-field j 'nickname'))) (biff con |=(j=json (contact-field j 'nickname'))))
     (pick (biff mod |=(j=json (contact-field j 'avatar'))) (biff con |=(j=json (contact-field j 'avatar'))))
-  :-  name.raw
+  :-  ?~(name.raw ~ ?:((gth (met 3 u.name.raw) name-cap) ~ name.raw))
   ?~  avatar.raw  ~
   ?.  (valid-avatar u.avatar.raw)  ~
   avatar.raw

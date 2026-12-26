@@ -946,6 +946,10 @@
           =([`'Alice' ~] (contact-profile bad-av))
           =([`'Bob' `'https://img.example/bob.png'] (contact-profile v0))
           =([~ ~] (contact-profile (j '[{},{}]')))
+          =/  named  |=(n=@ud (pairs:enjs:format ~[['nickname' s+(crip (reap n 'a'))]]))
+          ?&  ?=([^ ~] (contact-profile (named name-cap)))
+              =([~ ~] (contact-profile (named +(name-cap))))
+          ==
       ==
     ::
       :-  'always-patp-of reads talon ui-prefs'
