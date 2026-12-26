@@ -1,5 +1,18 @@
 # Browser checks
 
+## Owner page without a ship
+
+Run these commands in `test/browser`. Set `BROWSER` to your local Chromium or Chrome executable.
+
+```sh
+npm install
+BROWSER=/usr/bin/chromium node owner.mjs
+```
+
+This check intercepts requests and supplies wire 19 responses. It covers all eight sections, rejected and partial saves, profile fallbacks, group membership, guest links, the debug report, mobile layout and sign-out. It contacts no ship or call server.
+
+## End-to-end checks
+
 End-to-end checks of trunk's three pages, run in headless Chromium against a fake ship and a local Galène. The Hoon checks in `gen/` cannot see the pages, so run these after any change to `app/trunk/guest.html`, `guest.js`, `guest.css`, `app/trunk/page.html`, `sidecar/listen/`, or the guest routes and their JSON.
 
 `check.mjs` signs in as the ship's owner and opens a party line called `browser-check` with a permanent link of the same name. It runs the checks, then revokes the link and closes the line. Each check prints `ok` or `BAD`, and the run ends with `PASS` or `FAIL`.
