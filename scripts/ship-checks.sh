@@ -18,6 +18,8 @@
 #            /calls or another agent's path, nor switch itself on. One
 #            watch hears the switch move, and ends when the owner takes
 #            the agent off the list.
+#   late     the owner's session, opening /calls while a call rings, gets
+#            its ring and its offer, and nothing once it is declined
 #   marc     grubbery's kernel marc for %trunk-action on the ship is
 #            docs/grubbery-trunk-action.hoon (needs hoon-development's
 #            bridge/u; tests/lib/grubbery-marc.hoon checks the file
@@ -30,7 +32,7 @@
 # check failed, 2 the ship did not answer.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-(($# == 2)) || { sed -n '2,31p' "$0"; exit 2; }
+(($# == 2)) || { sed -n '2,33p' "$0"; exit 2; }
 pier=${1%/} url=${2%/}
 [[ "$(cd "$pier" 2>/dev/null && pwd -P)" == "$HOME"/fleet/piers/* ]] || { echo "$pier is not a fleet pier" >&2; exit 2; }
 [[ "$url" =~ ^http://(localhost|127\.0\.0\.1):[0-9]+$ ]] || { echo "$url is not localhost" >&2; exit 2; }
@@ -185,6 +187,33 @@ long=$(printf 'a%.0s' {1..200})
 silent "$(listen "$TAKE$(sig "[%hangup %$long]")$NONE")" "nor is a signal with an outsized id"
 code=$(owner '{"app-events-forget":"spider"}')
 [[ "$code" == 204 && "$(listed)" == none ]] || bad "events: the last forget answered ${code:-nothing}"
+
+# late (wire 21): a channel of the owner's own, as Talon opens one
+opened() { # what: the signals /calls gives a new watch in two seconds
+  local jar id; jar=$(mktemp); trap 'rm -f "$jar"' RETURN; id=late-$RANDOM$RANDOM
+  scripts/hoon-test-kit/ship-cookie.sh "$pier" "$url" "$jar" >/dev/null 2>&1 || return 0
+  curl -s -m 10 -o /dev/null -b "$jar" -X PUT -H 'Content-Type: application/json' "$url/~/channel/$id" \
+    --data '[{"id":1,"action":"subscribe","ship":"'"${us#\~}"'","app":"trunk","path":"/calls"}]'
+  curl -s -m 2 -b "$jar" "$url/~/channel/$id" | python3 -I -c '
+import sys, json
+for l in sys.stdin:
+    if l.startswith("data:"):
+        r = json.loads(l[5:]).get("json", {}).get("recv")
+        if r: print(json.dumps(r, separators=(",", ":"), sort_keys=True))'
+  curl -s -m 10 -o /dev/null -b "$jar" -X PUT -H 'Content-Type: application/json' "$url/~/channel/$id" \
+    --data '[{"id":2,"action":"delete"}]'
+}
+us=$(curl -s -m 5 "$url/~/host")
+khan "$HEAD$(built s /sur/trunk/hoon)$(sig '[%ring %late]')$(sig '[%offer %late %sdp %fpr]')(pure:m !>(~))" >/dev/null
+want='{"from":"'$us'","sig":{"ring":{"id":"late"}}}
+{"from":"'$us'","sig":{"offer":{"fpr":"fpr","id":"late","sdp":"sdp"}}}'
+got=$(opened)
+[[ "$got" == "$want" ]] && ok "late: opening /calls while it rings gets the ring, then the offer" ||
+  bad "late: opening /calls while it rings got: ${got:-nothing}"
+code=$(owner '{"send":{"ship":"'"$us"'","sig":{"reject":{"id":"late","reason":"declined"}}}}')
+got=$(opened)
+[[ "$code" == 204 && -z "$got" ]] && ok "late: once declined, opening it gets nothing" ||
+  bad "late: after the decline (${code:-nothing}) got: ${got:-nothing}"
 
 # marc (the header comment may differ: it says where the copy came from)
 code_of() { grep -v '^ *::' | sed '/^$/d'; }
