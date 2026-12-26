@@ -46,7 +46,9 @@ function tone() {
   writeFileSync(f, b);
   return f;
 }
-const wav = tone();
+// On macOS Chrome and Brave can capture silence from the WAV file.
+// Their built-in fake microphone produces an audible signal there.
+const wav = process.platform === 'darwin' ? null : tone();
 
 const browsers = [];
 async function page() {
@@ -56,7 +58,7 @@ async function page() {
     args: [
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
-      `--use-file-for-fake-audio-capture=${wav}`,
+      ...(wav ? [`--use-file-for-fake-audio-capture=${wav}`] : []),
       '--auto-select-desktop-capture-source=Entire screen',
       '--no-first-run',
     ],
@@ -82,7 +84,7 @@ async function page() {
 
 async function owner() {
   const p = await page();
-  await p.goto(`${SHIP}/~/login`);
+  await p.goto(`${SHIP}/~/login?redirect=/apps/trunk`);
   await p.type('input[name=password]', CODE);
   await Promise.all([p.waitForNavigation(), p.keyboard.press('Enter')]);
   return p;

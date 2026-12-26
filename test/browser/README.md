@@ -9,7 +9,7 @@ npm install
 BROWSER=/usr/bin/chromium node owner.mjs
 ```
 
-This check intercepts requests and supplies wire 19 responses. It covers all eight sections, recovery after a failed poll, rejected and partial saves, group membership, guest links, the debug report, mobile layout and sign-out. It checks that contact pictures never trigger an image request. It contacts no ship or call server.
+This check intercepts requests and supplies wire 19 and 20 responses. It covers all eight sections, recovery after a failed poll, rejected and partial saves, group membership, guest links, call event permissions, the debug report, mobile layout and sign-out. It checks that contact pictures never trigger an image request. It contacts no ship or call server.
 
 ## End-to-end checks
 
@@ -74,4 +74,4 @@ LISTEN='http://127.0.0.1:8445/listen/#token=<the token>' SHIP=... CODE=... BROWS
 
 Use a key made for the test, never the key of a call server other ships use, since the dojo keeps it in its history.
 
-The microphone is a test tone the script writes to the system's temp folder: 440 Hz, on for 0.7 s of every second. Chrome's own fake microphone beeps too briefly for the speaking checks to catch.
+On macOS the checks use Chromium's built-in fake microphone because file capture can produce silence. Elsewhere the script writes a 440 Hz test tone to the system's temp folder. It plays for 0.7 s of every second so the speaking indicators have time to light.
