@@ -32,8 +32,8 @@ fail=0 pass=0 total=0
 for n in "${names[@]}"; do
   last=$(tail -1 "$tmp/$n")
   printf '%-34s %s\n' "$n" "$last"
-  if [[ $last =~ ^([0-9]+)\ passed,\ ([0-9]+)\ failed ]]; then
-    pass=$((pass + BASH_REMATCH[1])); total=$((total + BASH_REMATCH[1] + BASH_REMATCH[2]))
+  if [[ $last =~ ^([0-9]+)\ passed,\ ([0-9]+)\ failed,\ of\ ([0-9]+) ]]; then
+    pass=$((pass + BASH_REMATCH[1])); total=$((total + BASH_REMATCH[3]))
   fi
   [[ "$(cat "$tmp/$n.rc")" == 0 ]] || { fail=1; sed -n '1,40p' "$tmp/$n"; }
 done
