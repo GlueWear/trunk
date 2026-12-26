@@ -182,7 +182,7 @@ A guest's Galène username is `guest-` and 24 hex digits, never an `@p`, and a r
 
 ### Call events for other apps (wire 20)
 
-Another agent on the ship can hear who is ringing, when a call is settled, and which party lines are open and who is on them. It watches `/events/<agent>` on `%trunk`, and the owner switches it on at `/apps/trunk`, under "Apps that hear calls". It never gets an offer, a ticket or a link. [`docs/call-events.md`](docs/call-events.md) has the facts and the rules for app authors.
+Another agent on the ship can hear who is ringing, when a call is settled, and which party lines are open and who is on them. It watches `/events/<agent>` on `%trunk`, and the owner switches it on, or removes it, at `/apps/trunk`, under "Apps that hear calls". It never gets an offer, a ticket or a link. [`docs/call-events.md`](docs/call-events.md) has the facts and the rules for app authors.
 
 ### Three things that will bite you
 

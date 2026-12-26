@@ -33,7 +33,7 @@ Refresh `compiled` after a deploy that tests should start from: `$F snap trunk c
 ## Offline tests (no ship)
 
 ```sh
-scripts/offline-tests.sh                 # 6 suites, 17 tests, about 15 s
+scripts/offline-tests.sh                 # 6 suites, 18 tests, about 15 s
 scripts/offline-tests.sh trunk-json      # one suite
 python3 scripts/hoon-test-kit/offline-test.py tests/lib/trunk-jwt.hoon test-speaker   # one arm
 ```
@@ -53,8 +53,8 @@ The ship run is the verdict.
 
 ```sh
 $F reset trunk compiled
-scripts/hoon-test-kit/hoon-test.sh $PIER          # the same 17 tests on %trunk-test, about 5 s
-scripts/ship-checks.sh $PIER $URL                 # 23 live checks, about 17 s
+scripts/hoon-test-kit/hoon-test.sh $PIER          # the same 18 tests on %trunk-test, about 5 s
+scripts/ship-checks.sh $PIER $URL                 # 25 live checks, 26 with `marc`, about 25 s
 $F reset trunk compiled                           # ship-checks leaves apps on the trunk page
 ```
 
@@ -63,7 +63,7 @@ $F reset trunk compiled                           # ship-checks leaves apps on t
 - `version`: `/~/scry/trunk/version.json` answers the worktree's `+wire-version`.
 - `gens`: `+trunk!test-push`, `test-guest` and `test-mnemonym`, built from the ship's own `%trunk` desk as the dojo builds them, answer `%ok`. A failure prints the generator's answer.
 - `allow`: runs from a thread, which is gall's `%spider` and so "another agent". `%set-call-mode` and `%app-hosting` are refused, and the nack's trace is the allowlist's `?>` in `+on-poke`. A first `%app-room-open-as` registers `spider/probe` switched off with no room, the owner switches it on through `/apps/trunk/action`, then an open makes the room and a close removes it. Each step is read back from `/x/guests`.
-- `events`: from a thread again. It may not watch `/calls` or `/events/other`, or switch itself on. Its first watch of `/events/spider` lists it switched off. It hears nothing until the owner switches it on, then a ring but not the offer sent before it, and nothing once it is off again.
+- `events`: from a thread again. It may not watch `/calls` or `/events/other`, or switch itself on. The owner cannot switch it on before it asks. Its first watch of `/events/spider` lists it switched off, and it hears no ring. One watch then stays open while the owner switches it on, off and on, and must get exactly each switch and the ring, and a kick when the owner removes it. Switched on, it hears no offer, sent alone because gall can give a later ring first, and no signal with an outsized id.
 - `marc`: grubbery's trunk marc on the ship is `docs/grubbery-trunk-action.hoon`, header comment aside. Grubbery's desk holds it as `gub/mar/clay/trunk/trunk-action.hoon` and `gub/mar/clay/trunk/trunk/action.hoon`, which grubbery's ball serves as `/code/mar/clay/trunk/trunk-action.hoon` and `/code/mar/clay/trunk/trunk/action.hoon`. The check reads the ball's `/code/mar/clay/trunk/trunk-action.hoon` with hoon-development's `bridge/u`, and skips without it.
 
 Every read is guarded by a `%cu` scry first. On vere 4.6, a `.^` that misses cancels every thread on the ship. The owner's cookie comes from the kit's `ship-cookie.sh` over `conn.sock` and is never printed.
