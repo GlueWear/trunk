@@ -6,7 +6,8 @@
 ::  Each event is checked four ways: it crashes when the model says so,
 ::  /calls gets the updates the model names, /events/<agent> gets a copy
 ::  of just those that +passes, for just the agents switched on, and the
-::  list of agents and the known lines are the model's.
+::  list of agents and the known lines are the model's. A client that
+::  opens /calls late gets the rings still waiting, in order.
 ::
 /-  trunk
 /+  *test, trunk-json
@@ -19,6 +20,8 @@
       good=(set ship)
       mode=call-mode:trunk
       mine=(set @t)
+      ::  each ship's unanswered ring, by the step it came at
+      late=(map ship [id=@t at=@ud offer=(unit [sdp=@t fpr=@t])])
   ==
 +$  op
   $%  [%signal from=ship =sig:trunk]
@@ -41,15 +44,39 @@
       ?=(%handled -.u)  ?=(%open -.u)  ?=(%shut -.u)  ?=(%on-line -.u)
   ==
 ::
+::  the rings and offers a client gets when it opens /calls: those of
+::  the last minute (six steps), oldest first
+++  replay
+  |=  [m=model step=@ud]
+  ^-  (list update:trunk)
+  =/  all
+    %+  sort  ~(tap by late.m)
+    |=([a=[* * at=@ud *] b=[* * at=@ud *]] (lth at.a at.b))
+  %-  zing
+  %+  turn  all
+  |=  [who=ship id=@t at=@ud offer=(unit [sdp=@t fpr=@t])]
+  ^-  (list update:trunk)
+  ?:  (gth step (add at 6))  ~
+  ?.  |(=(us who) =(%open mode.m) (~(has in good.m) who))  ~
+  ?~  offer  ~[[%recv who %ring id]]
+  ~[[%recv who %ring id] [%recv who %offer id u.offer]]
+::
+++  settle
+  |=  [m=model who=ship id=@t]
+  ^-  model
+  =/  had  (~(get by late.m) who)
+  ?.  &(?=(^ had) =(id id.u.had))  m
+  m(late (~(del by late.m) who))
+::
 ++  predict
-  |=  [m=model =op]
+  |=  [m=model step=@ud =op]
   ^-  want
   =/  no  `want`[| `~ m]
   =/  bang  `want`[& `~ m]
   ?-    -.op
       %wake  [| ~ m]
       %nack  [| `~[[%recv from.op %reject id.op 'unreachable']] m]
-      %http  (predict m [%act /eyre act.op])
+      %http  (predict m step [%act /eyre act.op])
   ::
       %watch
     ?:  ?=([%http-response @ ~] to.op)  no
@@ -76,7 +103,19 @@
             !(~(has in good.m) from.op)
         ==
       no
-    [| `~[[%recv from.op sig.op]] m]
+    =/  had  (~(get by late.m) from.op)
+    =/  same  &(?=(^ had) =(id id.u.had) (lte step (add at.u.had 6)))
+    :+  |  `~[[%recv from.op sig.op]]
+    ?-    -.sig.op
+        %accept  m
+        ?(%reject %hangup)  (settle m from.op id)
+        %ring
+      ?:  same  m
+      m(late (~(put by late.m) from.op [id step ~]))
+        %offer
+      ?.  same  m
+      m(late (~(put by late.m) from.op [id at:(need had) `+>.sig.op]))
+    ==
   ::
       %room
     ?:  =(us from.op)  no
@@ -117,9 +156,9 @@
     ::
         %send
       ?+  -.sig.act  no
-        %accept  [| `~[[%handled id.sig.act]] m]
-        %reject  [| `~[[%handled id.sig.act]] m]
-        %hangup  [| `~[[%handled id.sig.act]] m]
+        %accept  [| `~[[%handled id.sig.act]] (settle m ship.act id.sig.act)]
+        %reject  [| `~[[%handled id.sig.act]] (settle m ship.act id.sig.act)]
+        %hangup  [| `~[[%handled id.sig.act]] (settle m ship.act id.sig.act)]
       ==
     ::
         %block
@@ -129,6 +168,7 @@
           bad    (~(put in bad.m) ship.act)
           good   (~(del in good.m) ship.act)
           known  (~(dif in known.m) (silt gone))
+          late   (~(del by late.m) ship.act)
         ==
       :+  |
         :-  ~
@@ -161,7 +201,39 @@
 ::  +gen: the op at one step. Every choice is a hash of the seed, the
 ::  step and a name, so a failure's seed and step are all it takes to
 ::  see it again.
+::  Seeds over 100 only ring, settle and open /calls, among few ships
+::  and ids, so that a client often arrives while something rings.
 ++  gen
+  |=  [seed=@ step=@]
+  ^-  op
+  ?:((gth seed 100) (gen-late seed step) (gen-any seed step))
+::
+++  gen-late
+  |=  [seed=@ step=@]
+  ^-  op
+  =/  roll  |=([salt=@t n=@] (mod (shax (jam [seed step salt])) n))
+  =/  from=ship  (snag (roll 'from' 4) `(list ship)`~[~nec ~nec ~bus ~zod])
+  =/  id=@t  (snag (roll 'id' 6) `(list @t)`~['c1' 'c1' 'c1' 'c1' 'c1' 'c2'])
+  =/  sdp  (cat 3 secret (scot %ud step))
+  ?+  (roll 'op' 20)  [%watch us /eyre /calls]
+    %0   [%signal from %ring id]
+    %1   [%signal from %ring id]
+    %2   [%signal from %ring id]
+    %3   [%signal from %ring id]
+    %4   [%signal from %offer id sdp secret]
+    %5   [%signal from %offer id sdp secret]
+    %6   [%signal from %offer id sdp secret]
+    %7   [%signal from %offer id sdp secret]
+    %8   [%signal from %hangup id]
+    %9   [%signal from ?:(=(0 (roll 'end' 2)) [%reject id 'no'] [%accept id sdp secret])]
+    %10  [%act /eyre %send from ?:(=(0 (roll 'end' 2)) [%accept id sdp secret] [%hangup id])]
+    %11  [%act /eyre %send from ?:(=(0 (roll 'end' 2)) [%reject id 'no'] [%ring id])]
+    %12  [%act /eyre ?:(=(0 (roll 'who' 2)) [%block ~nec] [%unblock ~nec])]
+    %13  [%act /eyre ?:(=(0 (roll 'who' 2)) [%allow ~nec] [%unblock ~nec])]
+    %14  [%act /eyre %set-call-mode ?:(=(0 (roll 'who' 2)) %allow %open)]
+  ==
+::
+++  gen-any
   |=  [seed=@ step=@]
   ^-  op
   =/  roll  |=([salt=@t n=@] (mod (shax (jam [seed step salt])) n))
@@ -278,7 +350,7 @@
 ++  bowl-of
   |=  [step=@ src=ship sap=path]
   =|  =bowl:gall
-  bowl(our us, src src, sap sap, dap %trunk, now (add ~2026.1.1 (mul step ~s20)))
+  bowl(our us, src src, sap sap, dap %trunk, now (add ~2026.1.1 (mul step ~s10)))
 ::
 ::  +play: one event into the agent, or ~ if it crashed. An HTTP
 ::  action's crash is a 422 with no change, and counts as one here.
@@ -334,9 +406,10 @@
   ==
 ::
 ::  what an event gave: the updates on /calls, each agent's facts as
-::  text, the facts for a new watch alone, and the kicks
+::  text, the facts for a new watch alone, the updates for one, and the
+::  kicks
 +$  gave
-  [calls=(list update:trunk) heard=(list [@ta @t]) mine=(list @t) kicks=(list path)]
+  [calls=(list update:trunk) heard=(list [@ta @t]) mine=(list @t) late=(list update:trunk) kicks=(list path)]
 ::
 ++  sift
   |=  cards=(list card:agent:gall)
@@ -351,6 +424,8 @@
   =*  k  cage.p.c
   ?:  =(~[/calls] paths.p.c)
     $(cards t.cards, calls.g [!<(update:trunk q.k) calls.g])
+  ?:  &(=(~ paths.p.c) =(%trunk-update p.k))
+    $(cards t.cards, late.g (snoc late.g !<(update:trunk q.k)))
   ?.  =(%json p.k)
     ::  nothing on /events in any other shape
     ?<  (lien paths.p.c |=(p=path ?=([%events *] p)))
@@ -376,7 +451,7 @@
 ::
 ::  +judge: what is wrong with one event, or ~
 ++  judge
-  |=  [m=model =op w=want out=(unit (quip card:agent:gall agent:gall))]
+  |=  [m=model step=@ud =op w=want out=(unit (quip card:agent:gall agent:gall))]
   ^-  (list @tas)
   ?~  out  ?:(crash.w ~ ~[%crashed])
   ?:  crash.w  ~[%should-crash]
@@ -396,6 +471,9 @@
   =/  told=(list @t)
     ?.  ?=([%watch * * %events @ ~] op)  ~
     ~[(access (~(gut by ears.m) i.t.to.op |))]
+  =/  late=(list update:trunk)
+    ?.  ?=([%watch * * %calls ~] op)  ~
+    (replay m step)
   =/  cut=(list path)
     ?.  ?=([~ %app-events-forget *] act)  ~
     ~[/events/[agent.u.act]]
@@ -414,6 +492,7 @@
     (odd ?~(calls.w & (same u.calls.w calls.g)) %calls)
     (odd (same (weld said copies) heard.g) %heard)
     (odd =(told mine.g) %told)
+    (odd =(late late.g) %late)
     (odd =(cut kicks.g) %kicks)
     (odd =(ears ears.new.w) %list)
     (odd =(known.new.w ~(key by (peek /x/lines lines:trunk))) %known)
@@ -434,28 +513,33 @@
   |-
   ?:  =(n steps)  [~ tal]
   =/  op  (gen seed n)
-  =/  w  (predict m op)
+  =/  w  (predict m n op)
   =/  out  (play ag n op)
-  =/  bad  (judge m op w out)
+  =/  bad  (judge m n op w out)
   ?^  bad
     [~[leaf+"seed {<seed>} step {<n>}: {<bad>} {<op>}" leaf+"{<m>}"] tal]
   =.  tal
     =/  what=@tas
       ?~  out  %refused
       =/  g  (sift -.u.out)
+      ?:  (lien late.g |=(u=update:trunk ?=([%recv * %offer *] u)))  %late
       ?:(=(~ heard.g) %quiet %heard)
     (~(put by tal) what +((~(gut by tal) what 0)))
   $(n +(n), m new.w, ag ?~(out ag +.u.out))
 ::
 ++  test-fuzz-events
-  =/  runs  (turn (gulf 1 24) |=(seed=@ (walk seed 200)))
+  =/  runs
+    %+  turn  (weld (gulf 1 24) (gulf 101 112))
+    |=(seed=@ (walk seed 200))
   =/  sum
     |=  key=@tas
     (roll (turn runs |=([* t=tally] (~(gut by t) key 0))) add)
   %+  weld  `tang`(zing (turn runs |=([t=tang *] t)))
   ::  the runs must reach what they are for
-  %+  expect-eq  !>([& & &])
-  !>([(gth (sum %heard) 150) (gth (sum %refused) 100) (gth (sum %quiet) 300)])
+  %+  expect-eq  !>([& & & &])
+  !>  :*  (gth (sum %heard) 150)  (gth (sum %refused) 100)
+          (gth (sum %quiet) 300)  (gth (sum %late) 30)
+      ==
 ::
 ::  the list's cap, which random runs of three agents never reach
 ++  test-list-cap
@@ -473,6 +557,39 @@
     (expect-eq !>(&) !>(=(~ (watch ag 'more'))))
     (expect-eq !>(|) !>(=(~ (watch ag 'app7'))))
     (expect-eq !>(|) !>(=(~ (watch freed 'more'))))
+  ==
+::
+::  the caps on rings kept for a late client: sixteen ships and 64 KB,
+::  but always one the owner allows. Blocking a caller ends its ring.
+++  test-waiting
+  =/  ag=agent:gall  +:~(on-init agent (bowl-of 0 us /))
+  =/  do  |=([a=agent:gall =op] ^-(agent:gall +:(need (play a 1 op))))
+  =/  late
+    |=  a=agent:gall
+    late:(sift -:(need (play a 2 [%watch us /eyre /calls])))
+  =/  ring  |=([a=agent:gall who=@] (do a [%signal `@p`who %ring 'c1']))
+  =/  full=agent:gall
+    (roll (gulf 1.001 1.016) |=([who=@ a=_ag] (ring a who)))
+  =/  more  (ring full 1.017)
+  =/  ally  (ring (do full [%act /eyre %allow `@p`1.017]) 1.017)
+  =/  again  (do full [%signal `@p`1.001 %ring 'c2'])
+  ::  a hangup sent while blocked is not heard, so a block ends the ring
+  =/  freed
+    =/  shut  (do (ring ag 1.001) [%act /eyre %block `@p`1.001])
+    (do shut [%act /eyre %unblock `@p`1.001])
+  =/  offer
+    |=  size=@
+    =/  sdp  (fil 3 (sub size 3) 'a')
+    (lent (late (do (ring ag 1.001) [%signal `@p`1.001 %offer 'c1' sdp 'fpr'])))
+  ;:  weld
+    (expect-eq !>(16) !>((lent (late full))))
+    (expect-eq !>(16) !>((lent (late more))))
+    (expect-eq !>(17) !>((lent (late ally))))
+    %+  expect-eq  !>(&)
+    !>((lien (late again) |=(u=update:trunk =(u [%recv `@p`1.001 %ring 'c2']))))
+    (expect-eq !>(2) !>((offer 65.536)))
+    (expect-eq !>(1) !>((offer 65.537)))
+    (expect-eq !>(0) !>((lent (late freed))))
   ==
 ::
 ::  a line bound to a group: when its roster moves, +on-agent tells

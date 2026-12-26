@@ -9,7 +9,7 @@ Trunk's Hoon is tested on its own fleet set from [hoon-development](https://gith
 | HTTP | http://localhost:8136 |
 | dojo | `tmux attach -t fleet`, window `rud` |
 | platform | grubbery and `%unix`, on the stock vere 4.6 pill, which also ships `%groups` and `%landscape`. The marc check needs nisfeb/grubbery dist/single-release b126c50 or later, whose kernel marc for `%trunk-action` types the wire 19 actions. The `compiled` snapshot was built on eed73a6 (wire 18), so refresh it first. |
-| `%trunk` | installed from this worktree by `scripts/fleet-deploy.sh`, wire 20 |
+| `%trunk` | installed from this worktree by `scripts/fleet-deploy.sh`, wire 21 |
 | test desk | `%trunk-test`, mounted, set up for the kit |
 
 Below, `F=~/software/personal/hoon-development/fleet/fleet` and `U=~/software/personal/hoon-development/bridge/u`. Set `FLEET_WHO` to your session's name so claims know who is asking.
@@ -33,7 +33,7 @@ Refresh `compiled` after a deploy that tests should start from: `$F snap trunk c
 ## Offline tests (no ship)
 
 ```sh
-scripts/offline-tests.sh                 # 7 suites, 21 tests, about 20 s
+scripts/offline-tests.sh                 # 7 suites, 22 tests, about 20 s
 scripts/offline-tests.sh trunk-json      # one suite
 python3 scripts/hoon-test-kit/offline-test.py tests/lib/trunk-jwt.hoon test-speaker   # one arm
 ```
@@ -52,16 +52,17 @@ The ship run is the verdict, except for `trunk-events`, which runs only offline.
 
 ### Fuzzing the agent
 
-`tests/app/trunk-events.hoon` drives `app/trunk.hoon` itself with a made-up bowl, through `scripts/agent-offline.sh`, which puts empty cords in place of the pages. Random runs of watches, switches, blocks, signals, room messages and HTTP actions go into the agent beside a small model written apart from it. After each event the suite checks that the agent crashed only when it should, that `/calls` got the right updates, that `/events/<agent>` got just the copies it may have, and that the list of agents and the known lines match the model. It also checks that no SDP or ticket text reaches an agent. Not every event has a prediction for `/calls`, but the copies are checked for all of them.
+`tests/app/trunk-events.hoon` drives `app/trunk.hoon` itself with a made-up bowl, through `scripts/agent-offline.sh`, which puts empty cords in place of the pages. Random runs of watches, switches, blocks, signals, room messages and HTTP actions go into the agent beside a small model written apart from it. After each event the suite checks that the agent crashed only when it should, that `/calls` got the right updates, that `/events/<agent>` got just the copies it may have, and that the list of agents and the known lines match the model. A client that opens `/calls` must get the rings still waiting and their offers, oldest first. It also checks that no SDP or ticket text reaches an agent. Not every event has a prediction for `/calls`, but the copies are checked for all of them.
 
 The random runs have no `%groups` to read, so `test-group-roster-heard` covers a group's roster change on its own, in a mock that answers the scry.
 
-Every choice is a hash of the seed and the step, so a failure's seed and step repeat it. To try more, change `gulf 1 24` (the seeds) in `test-fuzz-events`. Write a seed over 999 with its dots (`1.001`), since a syntax or type error can make `vere eval` hang rather than answer.
+Every choice is a hash of the seed and the step, so a failure's seed and step repeat it. To try more, change `gulf 1 24` (the seeds) in `test-fuzz-events`. Seeds over 100 only ring, settle and open `/calls`, so that a client often arrives while something rings. Write a seed over 999 with its dots (`1.001`), since a syntax or type error can make `vere eval` hang rather than answer.
 
-`scripts/mutate-events.py` breaks the same code one fault at a time and runs the suites on each. It takes a minute or two. Use it after a change to that code. It exits 1 when any fault survives, and these three are expected to, so read the list:
+`scripts/mutate-events.py` breaks the same code one fault at a time and runs the suites on each. It takes a minute or two. Use it after a change to that code. It exits 1 when any fault survives, and these four are expected to, so read the list:
 
 - no block check in `%shut`, and none in `%on-line`. Blocking a ship drops its known lines, and a blocked ship cannot announce one, so the suite never sees both. Keep the checks: a ship that blocked someone under an older trunk can still hold such a line.
-- `+may-ring` letting a blocked ship ring. Both its callers check the block first.
+- `lth` as `lte` in `+waiting-cards`. It only matters for two rings at the same instant.
+- `+may-ring` letting a blocked ship ring. Its callers that take a ring check the block first, and `%block` drops the ring that `+waiting-cards` would give.
 
 A few faults do not build, which the runner says. Neither script covers the state migrations or the push code.
 
@@ -70,7 +71,7 @@ A few faults do not build, which the runner says. Neither script covers the stat
 ```sh
 $F reset trunk compiled
 scripts/hoon-test-kit/hoon-test.sh $PIER          # the same 18 tests on %trunk-test, about 5 s
-scripts/ship-checks.sh $PIER $URL                 # 25 live checks, 26 with `marc`, about 25 s
+scripts/ship-checks.sh $PIER $URL                 # 27 live checks, 28 with `marc`, about 30 s
 $F reset trunk compiled                           # ship-checks leaves apps on the trunk page
 ```
 
@@ -80,6 +81,7 @@ $F reset trunk compiled                           # ship-checks leaves apps on t
 - `gens`: `+trunk!test-push`, `test-guest` and `test-mnemonym`, built from the ship's own `%trunk` desk as the dojo builds them, answer `%ok`. A failure prints the generator's answer.
 - `allow`: runs from a thread, which is gall's `%spider` and so "another agent". `%set-call-mode` and `%app-hosting` are refused, and the nack's trace is the allowlist's `?>` in `+on-poke`. A first `%app-room-open-as` registers `spider/probe` switched off with no room, the owner switches it on through `/apps/trunk/action`, then an open makes the room and a close removes it. Each step is read back from `/x/guests`.
 - `events`: from a thread again. It may not watch `/calls` or `/events/other`, or switch itself on. The owner cannot switch it on before it asks. Its first watch of `/events/spider` lists it switched off, and it hears no ring. One watch then stays open while the owner switches it on, off and on, and must get exactly each switch and the ring, and a kick when the owner removes it. Switched on, it hears no offer, sent alone because gall can give a later ring first, and no signal with an outsized id.
+- `late`: a ring and an offer come while nobody watches. A new channel of the owner's that opens `/calls` must get the ring and then the offer. After the owner declines, another new one must get nothing.
 - `marc`: grubbery's trunk marc on the ship is `docs/grubbery-trunk-action.hoon`, header comment aside. Grubbery's desk holds it as `gub/mar/clay/trunk/trunk-action.hoon` and `gub/mar/clay/trunk/trunk/action.hoon`, which grubbery's ball serves as `/code/mar/clay/trunk/trunk-action.hoon` and `/code/mar/clay/trunk/trunk/action.hoon`. The check reads the ball's `/code/mar/clay/trunk/trunk-action.hoon` with hoon-development's `bridge/u`, and skips without it.
 
 Every read is guarded by a `%cu` scry first. On vere 4.6, a `.^` that misses cancels every thread on the ship. The owner's cookie comes from the kit's `ship-cookie.sh` over `conn.sock` and is never printed.

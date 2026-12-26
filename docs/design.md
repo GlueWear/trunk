@@ -166,7 +166,7 @@ Every edit echoes the whole policy back on `/calls` as a `%policy` fact, so a sh
 
 A ring only reaches a sleeping device if three things line up.
 
-1. **`%trunk` emits it.** A `%recv` fact with a `%ring` sig on `/calls`. Policy is enforced before this point, so a blocked or unlisted caller never produces a fact and never wakes anyone.
+1. **`%trunk` emits it.** A `%recv` fact with a `%ring` sig on `/calls`. Policy is enforced before this point, so a blocked or unlisted caller never produces a fact and never wakes anyone. The ship also keeps the ring and its offer, and for a minute gives them to a client that opens `/calls` after they came (wire 21). A phone woken by the push needs that offer to answer. An offer shows IP addresses, so it goes only to the owner's session that just opened `/calls`. It is in no scry, not in `/x/debug`, and never on `/events`.
 2. **`%trunk` pushes a hint.** Since wire 11 the ship does it itself. On the ring it POSTs `{"event":"ring","patp","from","id"}` to each registered UnifiedPush endpoint, and asks the APNs gateway for a VoIP push to each iPhone. It is hint-only, like messages, so no SDP or fingerprint leaves the ship. Before wire 11 Talon's off-ship relay did this, subscribed to `/calls` with the user's session, and measured 64 to 136 ms from ring to push against live ships. See "Push from the ship" below.
 3. **The phone rings.** On Android, `TalonMessagingReceiver` routes `event == "ring"` to a `CATEGORY_CALL` notification on its own channel. That channel plays on the system ringtone stream, not the notification blip. The notification has a full-screen intent so it takes over a locked screen, and `CallStyle` on API 31+.
 

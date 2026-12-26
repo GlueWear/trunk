@@ -15,7 +15,7 @@ Trunk is an agent, not a library. Your app talks to it over the eyre channel lik
 **1. Check the wire before anything else.**
 
 ```
-GET /~/scry/trunk/version.json   ->  {"wire":20}
+GET /~/scry/trunk/version.json   ->  {"wire":21}
 ```
 
 A missing scry means no desk, or one too old to say. A number lower than yours means the ship needs updating. Say so. Otherwise your pokes are refused by gall, and every control in your UI looks dead for no visible reason. `lib/trunk-json.hoon` is the source of truth for every shape below, and clients mirror it by hand.
@@ -38,7 +38,11 @@ A missing scry means no desk, or one too old to say. A number lower than yours m
 {"recv": {"from": "~zod", "sig": {"ring": {"id": "..."}}}}
 ```
 
-`from` is the ames source, not a claim in the payload. The SDP should be complete, so gather ICE before you send it. There is no trickling over ames. Advertise your ship's ICE servers from `/~/scry/trunk/ice.json`.
+`from` is the ames source, not a claim in the payload. The SDP should be complete, so gather ICE before you send it. There is no trickling over ames.
+
+A client that opens `/calls` while a ship is ringing gets that `ring`, and then its `offer` if it has come (wire 21). So an app started to answer a call can answer it, though both came before it was watching. The ship keeps each caller's newest ring for a minute, or until either side settles it or you block the caller. This happens on every new watch, so a client that opens a second one can hear the same `ring` twice. Ignore a `ring` for a call you already have or have declined. An offer over 64 KB is not kept. Before wire 21 each came once, to whoever was watching.
+
+Advertise your ship's ICE servers from `/~/scry/trunk/ice.json`.
 
 ### A party line
 

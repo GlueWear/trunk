@@ -126,6 +126,10 @@
 ::  Apps' links are not in /x/guests, so an app link's code is only in
 ::  its URL.
 ::
+::  Since wire 21 a new watch of /calls may begin with a "recv" ring for
+::  each ship still ringing us, each followed by its offer if that has
+::  come. The shapes are the same as when they first came.
+::
 ::  Call events (wire 20). An agent the owner lets hear them gets these
 ::  updates on /events/<agent>, as %json facts of the shapes above:
 ::  "recv" with a "ring" or a "hangup", "handled", "open", "shut" and
