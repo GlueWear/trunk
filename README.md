@@ -15,7 +15,7 @@ Trunk is an agent, not a library. Your app talks to it over the eyre channel lik
 **1. Check the wire before anything else.**
 
 ```
-GET /~/scry/trunk/version.json   ->  {"wire":19}
+GET /~/scry/trunk/version.json   ->  {"wire":20}
 ```
 
 A missing scry means no desk, or one too old to say. A number lower than yours means the ship needs updating. Say so. Otherwise your pokes are refused by gall, and every control in your UI looks dead for no visible reason. `lib/trunk-json.hoon` is the source of truth for every shape below, and clients mirror it by hand.
@@ -180,6 +180,10 @@ A guest's Galène username is `guest-` and 24 hex digits, never an `@p`, and a r
 
 [`docs/guest-seats.md`](docs/guest-seats.md) has the whole design, and starts with how to run a recurring meeting.
 
+### Call events for other apps (wire 20)
+
+Another agent on the ship can hear who is ringing, when a call is settled, and which party lines are open and who is on them. It watches `/events/<agent>` on `%trunk`, and the owner switches it on at `/apps/trunk`, under "Apps that hear calls". It never gets an offer, a ticket or a link. [`docs/call-events.md`](docs/call-events.md) has the facts and the rules for app authors.
+
 ### Three things that will bite you
 
 - **A ticket is a fact every device of the ship sees.** Only the device that asked may act on it, or a desktop joining drags the phone onto the line too. That makes one person twice in the roster, and a second stream that is nobody talking.
@@ -274,6 +278,7 @@ test/browser/              end-to-end checks of the pages, in headless Chromium
 sidecar/                   coturn + Galène, and the listen page
 docs/design.md             how it works and why
 docs/notifications.md      how other apps send notifications through trunk
+docs/call-events.md         how other apps hear who is ringing and who is on a line
 docs/guest-seats.md        calls with people who have no ship, and recurring meetings
 AGENTS.md                  notes for coding agents working on trunk
 TESTING.md                 how to test trunk on the dev platform's fleet

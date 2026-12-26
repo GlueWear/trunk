@@ -9,7 +9,7 @@ Trunk's Hoon is tested on its own fleet set from [hoon-development](https://gith
 | HTTP | http://localhost:8136 |
 | dojo | `tmux attach -t fleet`, window `rud` |
 | platform | grubbery and `%unix`, on the stock vere 4.6 pill, which also ships `%groups` and `%landscape`. The marc check needs nisfeb/grubbery dist/single-release b126c50 or later, whose kernel marc for `%trunk-action` types the wire 19 actions. The `compiled` snapshot was built on eed73a6 (wire 18), so refresh it first. |
-| `%trunk` | installed from this worktree by `scripts/fleet-deploy.sh`, wire 19 |
+| `%trunk` | installed from this worktree by `scripts/fleet-deploy.sh`, wire 20 |
 | test desk | `%trunk-test`, mounted, set up for the kit |
 
 Below, `F=~/software/personal/hoon-development/fleet/fleet` and `U=~/software/personal/hoon-development/bridge/u`. Set `FLEET_WHO` to your session's name so claims know who is asking.
@@ -33,7 +33,7 @@ Refresh `compiled` after a deploy that tests should start from: `$F snap trunk c
 ## Offline tests (no ship)
 
 ```sh
-scripts/offline-tests.sh                 # 6 suites, 15 tests, about 15 s
+scripts/offline-tests.sh                 # 6 suites, 17 tests, about 15 s
 scripts/offline-tests.sh trunk-json      # one suite
 python3 scripts/hoon-test-kit/offline-test.py tests/lib/trunk-jwt.hoon test-speaker   # one arm
 ```
@@ -44,7 +44,7 @@ The suites in `tests/lib/` run through `vere eval` with the kit's `offline-test.
 |---|---|
 | `trunk-push`, `trunk-guest`, `mnemonym` | `gen/test-push`, `gen/test-guest` and `gen/test-mnemonym` as one test each. A failure prints the cases the generator names. The generators stay the checks of record. |
 | `trunk-jwt` | two Galène tokens (speaker and listener) pinned byte for byte. Both were checked outside Hoon with Python's `hmac`. The signature verifies and the claims decode. Also `+unix-secs`. |
-| `trunk-json` | `+roster-from-json`: both schema generations, the admin rules, bad keys and values skipped, unknown shapes giving `~`. |
+| `trunk-json` | `+roster-from-json`: both schema generations, the admin rules, bad keys and values skipped, unknown shapes giving `~`. `+heard`: the updates an agent on `/events` hears, and those it never does. |
 | `grubbery-marc` | `docs/grubbery-trunk-action.hoon` nests in `action:trunk` (what trunk's `!<` needs), a case trunk lacks fails that check, and each of the seven actions comes through unchanged. |
 
 The ship run is the verdict.
@@ -53,9 +53,9 @@ The ship run is the verdict.
 
 ```sh
 $F reset trunk compiled
-scripts/hoon-test-kit/hoon-test.sh $PIER          # the same 15 tests on %trunk-test, about 5 s
-scripts/ship-checks.sh $PIER $URL                 # 13 live checks, about 7 s
-$F reset trunk compiled                           # ship-checks leaves an app on the trunk page
+scripts/hoon-test-kit/hoon-test.sh $PIER          # the same 17 tests on %trunk-test, about 5 s
+scripts/ship-checks.sh $PIER $URL                 # 23 live checks, about 17 s
+$F reset trunk compiled                           # ship-checks leaves apps on the trunk page
 ```
 
 `ship-checks.sh` checks:
@@ -63,6 +63,7 @@ $F reset trunk compiled                           # ship-checks leaves an app on
 - `version`: `/~/scry/trunk/version.json` answers the worktree's `+wire-version`.
 - `gens`: `+trunk!test-push`, `test-guest` and `test-mnemonym`, built from the ship's own `%trunk` desk as the dojo builds them, answer `%ok`. A failure prints the generator's answer.
 - `allow`: runs from a thread, which is gall's `%spider` and so "another agent". `%set-call-mode` and `%app-hosting` are refused, and the nack's trace is the allowlist's `?>` in `+on-poke`. A first `%app-room-open-as` registers `spider/probe` switched off with no room, the owner switches it on through `/apps/trunk/action`, then an open makes the room and a close removes it. Each step is read back from `/x/guests`.
+- `events`: from a thread again. It may not watch `/calls` or `/events/other`, or switch itself on. Its first watch of `/events/spider` lists it switched off. It hears nothing until the owner switches it on, then a ring but not the offer sent before it, and nothing once it is off again.
 - `marc`: grubbery's trunk marc on the ship is `docs/grubbery-trunk-action.hoon`, header comment aside. Grubbery's desk holds it as `gub/mar/clay/trunk/trunk-action.hoon` and `gub/mar/clay/trunk/trunk/action.hoon`, which grubbery's ball serves as `/code/mar/clay/trunk/trunk-action.hoon` and `/code/mar/clay/trunk/trunk/action.hoon`. The check reads the ball's `/code/mar/clay/trunk/trunk-action.hoon` with hoon-development's `bridge/u`, and skips without it.
 
 Every read is guarded by a `%cu` scry first. On vere 4.6, a `.^` that misses cancels every thread on the ship. The owner's cookie comes from the kit's `ship-cookie.sh` over `conn.sock` and is never printed.
