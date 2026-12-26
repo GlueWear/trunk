@@ -137,6 +137,9 @@ function apply(body) {
     case 'app-hosting':
       guests.apps.find(a => a.agent === v.agent).allowed = v.allow;
       break;
+    case 'app-events':
+      guests.listeners.find(a => a.agent === v.agent).allowed = v.allow;
+      break;
     case 'push-kinds':
       debug.kinds = v;
       break;
@@ -418,6 +421,7 @@ try {
   assert.equal(state.debug.kinds.channel, 'none');
   state.guests.origin = '';
   await go('apps');
+  assert.doesNotMatch(await content('main'), /Call events/);
   await click('apphost:0');
   await submit();
   assert.equal(state.guests.origin, origin);
@@ -437,6 +441,26 @@ try {
   await click('report');
   assert.deepEqual(await p.evaluate(() => JSON.parse(window.copied)), state.debug);
   console.log('ok  alerts, app permissions, devices and separate debug report');
+  state.version.wire = state.debug.wire = 20;
+  state.guests.listeners = [];
+  await p.reload();
+  await ready();
+  await go('apps');
+  assert.match(await content('main'), /No app has asked for call events/);
+  state.guests.listeners = [
+    { agent: 'calls', allowed: false },
+    { agent: 'grubbery', allowed: false },
+  ];
+  await tick();
+  await wait('[data-do="appEvents:0"]');
+  assert.match(await content('main'), /all apps that Grubbery/);
+  await click('appEvents:0');
+  assert.deepEqual(actions.at(-1), { 'app-events': { agent: 'calls', allow: true } });
+  assert.equal(await p.$eval('[data-do="appEvents:0"]', b => b.ariaChecked), 'true');
+  await click('appEvents:0');
+  assert.deepEqual(actions.at(-1), { 'app-events': { agent: 'calls', allow: false } });
+  assert(state.guests.apps[0].allowed);
+  console.log('ok  wire 20 call event access is separate from hosting');
   for (const width of [320, 390, 680, 1110]) {
     await p.setViewport({ width, height: 710 });
     for (const tab of ['server', 'callers', 'lines', 'guests', 'alerts', 'apps', 'devices', 'status']) {

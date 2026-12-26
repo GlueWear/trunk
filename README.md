@@ -141,7 +141,7 @@ The ship sends a message, read, notice or badge again when the answer is a 5xx, 
 
 ### The trunk page
 
-Open the Trunk tile or `/apps/trunk` on your ship. The settings page uses wire 19 and ships as one HTML file. It needs no build step. Signed-out visitors go to the login page. The tile icon, Galène's client library and the guest routes remain public.
+Open the Trunk tile or `/apps/trunk` on your ship. The settings page requires wire 19 or later and ships as one HTML file. It needs no build step. Signed-out visitors go to the login page. The tile icon, Galène's client library and the guest routes remain public.
 
 | Section | Reads from `/~/scry/trunk/` | What you can do |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ Open the Trunk tile or `/apps/trunk` on your ship. The settings page uses wire 1
 | Party lines | `rooms.json`, `lines.json`, `guests.json` | Manage hosted lines, members and listening permissions. See lines hosted elsewhere. |
 | Guest links | `guests.json`, `rooms.json`, `sfu.json` | Make, share and revoke invites and permanent links. Set the public ship address for app links. |
 | Notifications | `debug.json` | Choose which messages, calls, reads and notices reach your devices. |
-| Apps | `debug.json`, `guests.json` | Allow hosting, switch alerts on or off and set a limit for each sender. |
+| Apps | `debug.json`, `guests.json` | Allow hosting, control alerts and set limits for each sender. On wire 20, choose which agents can receive call events. |
 | Devices | `debug.json` | Check registrations, request a test push or remove a device. A push client registers its own device. |
 | Diagnostics | `debug.json` | Inspect watches, recent events and the desk hash. Copy the debug report. |
 

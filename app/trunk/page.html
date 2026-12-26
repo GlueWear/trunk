@@ -2295,6 +2295,32 @@ async function notify(key, value) {
   await save('push-kinds', next, 'debug', d => d.kinds[key] === value);
   await done('Notification settings saved');
 }
+function eventPermissions() {
+  // Wire 19 supports guest hosting but has no call event feed.
+  const listeners = data.guests.listeners;
+  if (wire < 20 || !Array.isArray(listeners)) return '';
+  const rows = listeners.map((app, i) =>
+    toggle(
+      app.agent,
+      app.agent === 'grubbery' ? 'This switch covers all apps that Grubbery lets read these events.' : '',
+      app.allowed,
+      'appEvents:' + i
+    )
+  );
+  return section(
+    'Call events',
+    list(rows, 'No app has asked for call events.'),
+    '',
+    'These apps can see who rings you, when ringing stops and who is on a party line. They receive no audio or video.'
+  );
+}
+async function appEvents({ agent, allowed }) {
+  const allow = !allowed;
+  await save('app-events', { agent, allow }, 'guests', g =>
+    g.listeners?.some(a => a.agent === agent && a.allowed === allow)
+  );
+  await done('Call event permission saved');
+}
 function appsView() {
   const hosts = data.guests.apps.map((a, i) => {
     const [via, ...names] = a.agent.split('/');
@@ -2316,6 +2342,7 @@ function appsView() {
   });
   return (
     page('Apps', '', '', 'Manage permissions for apps on this ship.') +
+    eventPermissions() +
     section(
       'Host calls',
       list(hosts, 'No app has asked to host calls.'),
@@ -2504,6 +2531,7 @@ const actions = {
   revoke: i => revoke(linksOf(data.guests)[i]),
   notify: k => notify(k, !data.debug.kinds[k]),
   apphost: i => appHost(data.guests.apps[i]),
+  appEvents: i => appEvents(data.guests.listeners[i]),
   appalert: i => {
     const s = data.debug.senders[i];
     return appAlert(s.id, { allow: !s.allowed });
