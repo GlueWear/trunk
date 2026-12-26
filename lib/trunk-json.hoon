@@ -56,6 +56,7 @@
 ::            {"app-hosting":{"agent":"mud-world","allow":true}}
 ::                              (or "grubbery/calendar", wire 18)
 ::            {"app-events":{"agent":"mud-world","allow":true}} (wire 20)
+::            {"app-events-forget":"mud-world"}  (wire 20)
 ::            {"set-origin":"https://urbit.example"}  ("" for none,
 ::                                                    wire 19)
 ::    sig     {"ring":{"id":i}} | {"offer":{"id":i,"sdp":s,"fpr":f}}
@@ -235,6 +236,7 @@
       ::  `agent` is the app's id: the agent, or '<agent>/<name>' (wire 18)
       [%app-hosting (ot ~[agent+so allow+bo])]
       [%app-events (ot ~[agent+so allow+bo])]
+      [%app-events-forget so]
       [%set-origin so]
       [%set-call-mode (su (perk %open %allow ~))]
       [%allow ship-from-json]

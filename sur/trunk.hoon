@@ -279,6 +279,7 @@
       ::  it hears on /events/<agent>. A switch is a whole agent's, so
       ::  %grubbery's covers every grubbery app.
       [%app-events agent=@t allow=?]
+      [%app-events-forget agent=@t]
       ::  the ship's public address, such as 'https://urbit.example', or
       ::  '' for none (wire 19). An app's link names it, so the call
       ::  server's page knows where to get a guest's ticket.

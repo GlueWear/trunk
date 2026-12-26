@@ -982,9 +982,16 @@
     ::  whether an agent may hear call events (wire 20), which no agent
     ::  may set for itself. It keeps its watch and is told of the change.
         %app-events
-      ?>  ((sane %tas) agent.act)
+      ?>  (~(has by listeners.state) agent.act)
       :-  ~[(heard-fact:hc ~[/events/[agent.act]] (access-to-json:trunk-json allow.act))]
       this(listeners.state (~(put by listeners.state) agent.act allow.act))
+    ::
+    ::  take an agent off that list, for one that is gone. A new agent of
+    ::  the same name must then ask again, and so must a live one: the
+    ::  kick has it watch again, which lists it switched off.
+        %app-events-forget
+      :-  ~[[%give %kick ~[/events/[agent.act]] ~]]
+      this(listeners.state (~(del by listeners.state) agent.act))
     ::
     ::  policy edits. Each echoes the whole policy back on /calls so a
     ::  ship's other devices converge without re-scrying.
@@ -1420,6 +1427,19 @@
     ?:  (~(has in block.pol.state) src.bowl)
       %-  (slog leaf+"trunk: dropped {<-.sig>} from blocked {<src.bowl>}" ~)
       `this
+    ::  a call id is a client's uuid. A stranger's reaches other agents,
+    ::  so it does not get to be any size.
+    ?:  %+  gth
+          %+  met  3
+          ?-  -.sig
+            %ring    id.sig
+            %offer   id.sig
+            %accept  id.sig
+            %reject  id.sig
+            %hangup  id.sig
+          ==
+        id-cap:trunk-push
+      `this
     ::  The mode gates rings only. The rest of an exchange, the offer,
     ::  accept and hangup, has to pass even from a ship the mode would
     ::  refuse, because WE may have called THEM: gating those on the
@@ -1675,6 +1695,9 @@
       this(known.state (~(put by known.state) [src.bowl name.msg] line))
     ::
         %shut
+      ::  only for a line we were told of, as with %present
+      ?:  (~(has in block.pol.state) src.bowl)  `this
+      ?.  (~(has by known.state) [src.bowl name.msg])  `this
       :-  ~[(fact:hc [%shut src.bowl name.msg])]
       this(known.state (~(del by known.state) [src.bowl name.msg]))
     ::
@@ -1779,9 +1802,11 @@
       ?.  (~(has by known.state) [src.bowl name.msg])  `this
       :_(this ~[(fact:hc [%present src.bowl name.msg n.msg])])
     ::
-    ::  the host answering our %who: same known-line guard as %present.
+    ::  the host answering our %who: same known-line guard as %present,
+    ::  and the host picks the list, so it stays roster-sized.
         %on-line
       ?:  (~(has in block.pol.state) src.bowl)  `this
+      ?:  (gth ~(wyt in who.msg) roster-cap)  `this
       ?.  (~(has by known.state) [src.bowl name.msg])  `this
       :_(this ~[(fact:hc [%on-line src.bowl name.msg who.msg])])
     ==

@@ -108,4 +108,16 @@
     (none [%guest-invite 'code' 'lounge' %.y ~2026.1.1 1 ~])
     (none [%guest-link 'code' 'lounge' %.y])
   ==
+::
+++  test-events-json
+  =/  act
+    |=(t=@t (action-from-json:trunk-json (need (de:json:html t))))
+  ;:  weld
+    %+  expect-eq  !>(`action:trunk`[%app-events 'hall' %.y])
+    !>((act '{"app-events":{"agent":"hall","allow":true}}'))
+    %+  expect-eq  !>(`action:trunk`[%app-events-forget 'hall'])
+    !>((act '{"app-events-forget":"hall"}'))
+    %+  expect-eq  !>('{"access":{"allowed":false}}')
+    !>((en:json:html (access-to-json:trunk-json %.n)))
+  ==
 --
