@@ -32,9 +32,10 @@ fail=0 pass=0 total=0
 for n in "${names[@]}"; do
   last=$(tail -1 "$tmp/$n")
   printf '%-34s %s\n' "$n" "$last"
-  if [[ "$(cat "$tmp/$n.rc")" == 0 ]] && [[ $last =~ ^([0-9]+)\ passed,\ ([0-9]+)\ failed ]]; then
+  if [[ $last =~ ^([0-9]+)\ passed,\ ([0-9]+)\ failed ]]; then
     pass=$((pass + BASH_REMATCH[1])); total=$((total + BASH_REMATCH[1] + BASH_REMATCH[2]))
-  else fail=1; sed -n '1,40p' "$tmp/$n"; fi
+  fi
+  [[ "$(cat "$tmp/$n.rc")" == 0 ]] || { fail=1; sed -n '1,40p' "$tmp/$n"; }
 done
 echo "offline: $pass passed of $total, ${#names[@]} suites"
 exit $fail
