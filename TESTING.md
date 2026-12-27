@@ -33,7 +33,7 @@ Refresh `compiled` after a deploy that tests should start from: `$F snap trunk c
 ## Offline tests (no ship)
 
 ```sh
-scripts/offline-tests.sh                 # 7 suites, 22 tests, about 20 s
+scripts/offline-tests.sh                 # 8 suites, 25 tests, about 25 s
 scripts/offline-tests.sh trunk-json      # one suite
 python3 scripts/hoon-test-kit/offline-test.py tests/lib/trunk-jwt.hoon test-speaker   # one arm
 ```
@@ -47,8 +47,9 @@ The suites in `tests/lib/` run through `vere eval` with the kit's `offline-test.
 | `trunk-json` | `+roster-from-json`: both schema generations, the admin rules, bad keys and values skipped, unknown shapes giving `~`. `+heard`: the updates an agent on `/events` hears, and those it never does. |
 | `grubbery-marc` | `docs/grubbery-trunk-action.hoon` nests in `action:trunk` (what trunk's `!<` needs), a case trunk lacks fails that check, and each of the seven actions comes through unchanged. |
 | `trunk-events` (in `tests/app/`) | who hears a call, with the whole agent and random events. See "Fuzzing the agent" below. |
+| `trunk-profile` (in `tests/app/`) | the sender's name and picture on a message's alert, and state upgrades, with the whole agent and random cases. See "Fuzzing the agent" below. |
 
-The ship run is the verdict, except for `trunk-events`, which runs only offline.
+The ship run is the verdict, except for the two suites in `tests/app/`, which run only offline.
 
 ### Fuzzing the agent
 
@@ -64,7 +65,9 @@ Every choice is a hash of the seed and the step, so a failure's seed and step re
 - `lth` as `lte` in `+waiting-cards`. It only matters for two rings at the same instant.
 - `+may-ring` letting a blocked ship ring. Its callers that take a ring check the block first, and `%block` drops the ring that `+waiting-cards` would give.
 
-A few faults do not build, which the runner says. Neither script covers the state migrations or the push code.
+A few faults do not build, which the runner says. Neither this suite nor `mutate-events.py` covers the push code. The next suite does.
+
+`tests/app/trunk-profile.hoon` drives the agent the same way, with random `%activity` posts and a mock that answers for `%settings` and `%contacts`. It checks each push body against a model, that a failed push goes again unchanged, and that the agent makes no scry that could block. `test-upgrades` loads states 15 to 22 with random pushes in flight and compares the whole new state. It hands the agent bare nouns, so it does not check that the types an old state is read with are the ones it was saved with. For that, install the released version on a ship and upgrade it.
 
 ## Ship tests
 

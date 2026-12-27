@@ -723,6 +723,7 @@
       (gth (met 3 url) 8)
       =('https://' (end [3 8] url))
       (levy (trip url) |=(c=@tD (gth c 32)))
+      ?=(^ (mole |.((tuba (trip url)))))
   ==
 ::
 ::  +contact-field: read a non-empty text field from a %contacts entry,
@@ -737,6 +738,27 @@
   ?~  w  ~
   ?:  =('' u.w)  ~
   w
+::
+::  +clean-name: a nickname as one line with no control characters, or ~
+::  when it is too long, blank or not UTF-8. +tuba crashes on that and
+::  on control bytes, so they go first. Unicode's spaces and line breaks
+::  count as spaces, as in Talon.
+::
+++  clean-name
+  |=  name=@t
+  ^-  (unit @t)
+  ?:  (gth (met 3 name) name-cap)  ~
+  =/  chars=(unit (list @c))  (mole |.((tuba (squeeze (trip name)))))
+  ?~  chars  ~
+  =/  space
+    |=  c=@
+    ?|  &((gte c 0x7f) (lte c 0xa0))
+        &((gte c 0x2000) (lte c 0x200a))
+        ?=(?(%0x1680 %0x2028 %0x2029 %0x202f %0x205f %0x3000) c)
+    ==
+  =/  line=tape
+    (squeeze (tufa (turn u.chars |=(c=@c ?:((space c) `@c`' ' c)))))
+  ?:(=(~ line) ~ `(crip line))
 ::
 ::  +contact-profile: sender nickname and avatar URL from a %contacts
 ::  scry JSON. Accepts a contact-1 / v0 object, or a contact-page-0
@@ -758,7 +780,7 @@
     =/  mod=(unit json)  ?~(p.jon ~ ?~(t.p.jon ~ `i.t.p.jon))
     :-  (pick (biff mod |=(j=json (contact-field j 'nickname'))) (biff con |=(j=json (contact-field j 'nickname'))))
     (pick (biff mod |=(j=json (contact-field j 'avatar'))) (biff con |=(j=json (contact-field j 'avatar'))))
-  :-  ?~(name.raw ~ ?:((gth (met 3 u.name.raw) name-cap) ~ name.raw))
+  :-  (biff name.raw clean-name)
   ?~  avatar.raw  ~
   ?.  (valid-avatar u.avatar.raw)  ~
   avatar.raw

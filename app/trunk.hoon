@@ -3137,7 +3137,8 @@
         parent.u.post
         who
         title.prof
-        avatar.prof
+        ::  nothing of a stranger's is loaded before the owner accepts
+        ?:(invite ~ avatar.prof)
         ?:  invite  `request-text:trunk-push
         ?.(ios ~ (biff content.u.post preview:trunk-push))
     ==

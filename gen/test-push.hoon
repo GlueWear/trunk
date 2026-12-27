@@ -952,11 +952,22 @@
           ==
       ==
     ::
+      :-  'a nickname is one clean line, or none'
+      ?&  =(`'Ann Lee' (clean-name ' Ann\0a\0aLee\07 '))
+          =(~ (clean-name ' \0a\09'))
+          =(~ (clean-name `@t`0xff.6161))
+          ::  a no-break space, and a line separator
+          =(~ (clean-name `@t`0xa0c2))
+          =(`'a b' (clean-name `@t`0x62.a880.e261))
+          !(valid-avatar (cat 3 'https://a.example/' `@t`0xff.6161))
+      ==
+    ::
       :-  'always-patp-of reads talon ui-prefs'
       =/  on  (j '{"desk":{"ui-prefs":{"always-patp":"{\\"enabled\\":true}"}}}')
       =/  off  (j '{"desk":{"ui-prefs":{"always-patp":"{\\"enabled\\":false}"}}}')
       ?&  (always-patp-of on)
           !(always-patp-of off)
+          (always-patp-of (j '{"ui-prefs":{"always-patp":{"enabled":true}}}'))
           !(always-patp-of (j '{"desk":{}}'))
       ==
   ==
