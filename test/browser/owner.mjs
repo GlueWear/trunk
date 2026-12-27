@@ -492,6 +492,33 @@ try {
       assert(await p.$eval('main', e => e.scrollWidth <= e.clientWidth + 1), width + ' ' + tab);
     }
   }
+  for (const [width, height] of [[320, 568], [844, 390]]) {
+    await p.setViewport({ width, height, isMobile: true, hasTouch: true });
+    await ready();
+    const touch = async selector => {
+      await wait(selector);
+      await p.$eval(selector, e => e.scrollIntoView({ block: 'center' }));
+      assert(await p.$eval(selector, e => e.offsetHeight >= 44 && e.offsetWidth >= 44), selector);
+      await p.tap(selector);
+      await ready();
+    };
+    const openTab = async tab => {
+      if (width < 670) await touch('#menu');
+      await touch('[data-to="' + tab + '"]');
+      await p.waitForSelector('[aria-current][data-to="' + tab + '"]');
+    };
+    await openTab('server');
+    await touch('[data-do="change"]');
+    await wait('dialog[open]');
+    assert(await p.$eval('dialog', d => d.scrollWidth <= d.clientWidth && d.offsetHeight <= innerHeight));
+    assert.equal(await p.$eval('dialog input[name=base]', e => getComputedStyle(e).fontSize), '16px');
+    await touch('dialog [data-do=cancel]');
+    await openTab('alerts');
+    assert.equal(await p.$eval('select[name=channel]', e => getComputedStyle(e).fontSize), '16px');
+    await openTab('apps');
+    await touch('[data-do="forgetEvents:2"]');
+    await touch('dialog [data-do=cancel]');
+  }
   signedOut = true;
   await p.click('#refresh');
   await wait('#banner a');
