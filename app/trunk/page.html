@@ -2299,19 +2299,18 @@ function eventPermissions() {
   // Wire 19 supports guest hosting but has no call event feed.
   const listeners = data.guests.listeners;
   if (wire < 20 || !Array.isArray(listeners)) return '';
-  const rows = listeners.map((app, i) =>
-    toggle(
-      app.agent,
-      app.agent === 'grubbery' ? 'This switch covers all apps that Grubbery lets read these events.' : '',
-      app.allowed,
-      'appEvents:' + i
-    )
-  );
+  const rows = listeners.map(({ agent, allowed }, i) => {
+    let hint = '';
+    if (agent === 'grubbery') hint = 'This switch covers all apps that Grubbery lets read these events.';
+    if (agent === 'spider') hint = 'This switch lets every thread on your ship hear call events.';
+    return `<div class="item"><div class="grow">${toggle(agent, hint, allowed, 'appEvents:' + i)}</div>
+      <button type="button" class="push danger" aria-label="Remove ${esc(agent)}" data-do="forgetEvents:${i}">Remove</button></div>`;
+  });
   return section(
-    'Call events',
+    'Apps that hear calls',
     list(rows, 'No app has asked for call events.'),
     '',
-    'These apps can see who rings you, when ringing stops and who is on a party line. They receive no audio or video.'
+    'Allow an app to see who calls, when a call is answered or ends, and who is on a party line. This gives it no audio, video or power to answer. New requests start off.'
   );
 }
 async function appEvents({ agent, allowed }) {
@@ -2320,6 +2319,19 @@ async function appEvents({ agent, allowed }) {
     g.listeners?.some(a => a.agent === agent && a.allowed === allow)
   );
   await done('Call event permission saved');
+}
+function forgetEvents({ agent }) {
+  confirmAction(
+    'Remove ' + agent + '?',
+    'This removes the app from the call events list. If it asks again, it will reappear switched off.',
+    'Remove',
+    async () => {
+      await save('app-events-forget', agent, 'guests', g =>
+        Array.isArray(g.listeners) && g.listeners.every(a => a.agent !== agent || a.allowed === false)
+      );
+      await done('Call event access removed');
+    }
+  );
 }
 function appsView() {
   const hosts = data.guests.apps.map((a, i) => {
@@ -2532,6 +2544,7 @@ const actions = {
   notify: k => notify(k, !data.debug.kinds[k]),
   apphost: i => appHost(data.guests.apps[i]),
   appEvents: i => appEvents(data.guests.listeners[i]),
+  forgetEvents: i => forgetEvents(data.guests.listeners[i]),
   appalert: i => {
     const s = data.debug.senders[i];
     return appAlert(s.id, { allow: !s.allowed });

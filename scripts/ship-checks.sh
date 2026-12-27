@@ -12,6 +12,14 @@
 #            close its own app room, which then shows in /x/guests as
 #            spider/<name>, switched off; it may not change a setting
 #            (AGENTS.md, "Security invariants")
+#   events   that agent may watch /events/spider, and shows in /x/guests
+#            switched off. It hears nothing until the owner switches it
+#            on, and then a ring and never an offer. It may not watch
+#            /calls or another agent's path, nor switch itself on. One
+#            watch hears the switch move, and ends when the owner takes
+#            the agent off the list.
+#   late     the owner's session, opening /calls while a call rings, gets
+#            its ring and its offer, and nothing once it is declined
 #   marc     grubbery's kernel marc for %trunk-action on the ship is
 #            docs/grubbery-trunk-action.hoon (needs hoon-development's
 #            bridge/u; tests/lib/grubbery-marc.hoon checks the file
@@ -24,7 +32,7 @@
 # check failed, 2 the ship did not answer.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-(($# == 2)) || { sed -n '2,26p' "$0"; exit 2; }
+(($# == 2)) || { sed -n '2,33p' "$0"; exit 2; }
 pier=${1%/} url=${2%/}
 [[ "$(cd "$pier" 2>/dev/null && pwd -P)" == "$HOME"/fleet/piers/* ]] || { echo "$pier is not a fleet pier" >&2; exit 2; }
 [[ "$url" =~ ^http://(localhost|127\.0\.0\.1):[0-9]+$ ]] || { echo "$url is not localhost" >&2; exit 2; }
@@ -115,6 +123,97 @@ is "$(probe)" "true party" "switched on, the open makes room party"
 out=$(poke '[%app-room-close-as %probe %party]')
 acked "$out" || bad "allow: the close: ${out:0:200}"
 is "$(probe)" "true -" "the close removes it"
+
+# events
+sig() { # a step that has us sent this signal
+  echo ";<  ~  bind:m  (poke [our.bowl %trunk] [%trunk-signal (slap s (ream (crip \"\`sig\`$1\")))])  "
+}
+listen() { # steps: watch /events/spider, run them, answer the facts taken
+  # in got, first to last, as JSON text
+  khan "$HEAD$(built s /sur/trunk/hoon)=|  got=(list @t)  ;<  ~  bind:m  (watch-our /w %trunk /events/spider)  $1(pure:m !>((flop got)))"
+}
+# take the next fact into got, or time out
+TAKE=';<  c=cage  bind:m  ((set-timeout ,cage) ~s6 (take-fact /w))  =.  got  [(en:json:html !<(json q.c)) got]  '
+NONE="${TAKE/\~s6/\~s2}"
+OFF='{"access":{"allowed":false}}' ON='{"access":{"allowed":true}}'
+HEARD='{"recv":{"from":"'$(curl -s -m 5 "$url/~/host")'","sig":{"ring":{"id":"probe"}}}}'
+listed() { # is spider in /x/guests' listeners, and allowed
+  scry guests | python3 -I -c '
+import sys, json
+print(next((str(a["allowed"]).lower() for a in json.load(sys.stdin)["listeners"] if a["agent"] == "spider"), "none"))' 2>/dev/null
+}
+facts() { # output what fact...: exactly these facts, in this order
+  local out=$1 what=$2 want='[0 %avow 0 %noun'; shift 2
+  local f; for f; do want+=" '$f'"; done
+  [[ "$out" == "$want 0]" ]] && ok "events: $what" || bad "events: $what: ${out:0:400}"
+}
+silent() { # output what: the last wait timed out
+  [[ "$1" == *thread-fail*timeout* ]] && ok "events: $2" || bad "events: $2: ${1:0:300}"
+}
+for p in /calls /events/other; do
+  out=$(khan "$HEAD;<  ~  bind:m  (watch-our /w %trunk $p)  (pure:m !>(%watched))")
+  [[ "$out" == '[0 %avow 1 '* && "$out" == *watch* ]] && ok "events: another agent may not watch $p" ||
+    bad "events: another agent watched $p: ${out:0:200}"
+done
+code=$(owner '{"app-events":{"agent":"spider","allow":true}}')
+[[ "$code" == 422 && "$(listed)" == none ]] && ok "events: an agent that never asked cannot be switched on" ||
+  bad "events: switching on an unlisted agent answered ${code:-nothing}, spider is '$(listed)'"
+facts "$(listen "$TAKE")" "a first watch is told it is off" "$OFF"
+[[ "$(listed)" == false ]] && ok "events: and is listed, switched off" || bad "events: spider is '$(listed)', not off"
+out=$(poke '[%app-events %spider &]')
+refused "$out" && ok "events: another agent may not switch itself on" ||
+  bad "events: %app-events from another agent: ${out:0:200}"
+silent "$(listen "$TAKE$(sig '[%ring %probe]')$NONE")" "switched off, a ring is not heard"
+# one watch, held open while the owner switches it on, off and on, then
+# takes it off the list, which ends the watch
+held=$(mktemp)
+listen "$TAKE$TAKE$(sig '[%ring %probe]')$TAKE$TAKE$TAKE;<  ~  bind:m  ((set-timeout ,~) ~s6 (take-kick /w))  " > "$held" &
+sleep 1.5
+codes=
+for a in true false true; do codes+="$(owner '{"app-events":{"agent":"spider","allow":'$a'}}') "; sleep 1; done
+on=$(listed)
+codes+=$(owner '{"app-events-forget":"spider"}')
+wait $!
+[[ "$codes" == "204 204 204 204" && "$on" == true ]] && ok "events: the owner's switches are taken" ||
+  bad "events: the owner's switches answered $codes, spider was '$on'"
+facts "$(cat "$held")" "one watch hears each switch and the ring, then is kicked" "$OFF" "$ON" "$HEARD" "$OFF" "$ON"
+rm -f "$held"
+[[ "$(listed)" == none ]] && ok "events: and is off the list" || bad "events: spider is still '$(listed)'"
+facts "$(listen "$TAKE")" "asking again starts switched off" "$OFF"
+owner '{"app-events":{"agent":"spider","allow":true}}' >/dev/null
+# alone: gall may give a ring sent after an offer first
+silent "$(listen "$TAKE$(sig '[%offer %probe %sdp %fpr]')$NONE")" "switched on, an offer is not heard"
+long=$(printf 'a%.0s' {1..200})
+silent "$(listen "$TAKE$(sig "[%hangup %$long]")$NONE")" "nor is a signal with an outsized id"
+code=$(owner '{"app-events-forget":"spider"}')
+[[ "$code" == 204 && "$(listed)" == none ]] || bad "events: the last forget answered ${code:-nothing}"
+
+# late (wire 21): a channel of the owner's own, as Talon opens one
+opened() { # what: the signals /calls gives a new watch in two seconds
+  local jar id; jar=$(mktemp); trap 'rm -f "$jar"' RETURN; id=late-$RANDOM$RANDOM
+  scripts/hoon-test-kit/ship-cookie.sh "$pier" "$url" "$jar" >/dev/null 2>&1 || return 0
+  curl -s -m 10 -o /dev/null -b "$jar" -X PUT -H 'Content-Type: application/json' "$url/~/channel/$id" \
+    --data '[{"id":1,"action":"subscribe","ship":"'"${us#\~}"'","app":"trunk","path":"/calls"}]'
+  curl -s -m 2 -b "$jar" "$url/~/channel/$id" | python3 -I -c '
+import sys, json
+for l in sys.stdin:
+    if l.startswith("data:"):
+        r = json.loads(l[5:]).get("json", {}).get("recv")
+        if r: print(json.dumps(r, separators=(",", ":"), sort_keys=True))'
+  curl -s -m 10 -o /dev/null -b "$jar" -X PUT -H 'Content-Type: application/json' "$url/~/channel/$id" \
+    --data '[{"id":2,"action":"delete"}]'
+}
+us=$(curl -s -m 5 "$url/~/host")
+khan "$HEAD$(built s /sur/trunk/hoon)$(sig '[%ring %late]')$(sig '[%offer %late %sdp %fpr]')(pure:m !>(~))" >/dev/null
+want='{"from":"'$us'","sig":{"ring":{"id":"late"}}}
+{"from":"'$us'","sig":{"offer":{"fpr":"fpr","id":"late","sdp":"sdp"}}}'
+got=$(opened)
+[[ "$got" == "$want" ]] && ok "late: opening /calls while it rings gets the ring, then the offer" ||
+  bad "late: opening /calls while it rings got: ${got:-nothing}"
+code=$(owner '{"send":{"ship":"'"$us"'","sig":{"reject":{"id":"late","reason":"declined"}}}}')
+got=$(opened)
+[[ "$code" == 204 && -z "$got" ]] && ok "late: once declined, opening it gets nothing" ||
+  bad "late: after the decline (${code:-nothing}) got: ${got:-nothing}"
 
 # marc (the header comment may differ: it says where the copy came from)
 code_of() { grep -v '^ *::' | sed '/^$/d'; }

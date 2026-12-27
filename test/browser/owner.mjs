@@ -140,6 +140,11 @@ function apply(body) {
     case 'app-events':
       guests.listeners.find(a => a.agent === v.agent).allowed = v.allow;
       break;
+    case 'app-events-forget':
+      guests.listeners = guests.listeners.filter(a => a.agent !== v);
+      // An installed agent can immediately watch again after a kick.
+      if (v === 'calls') guests.listeners.push({ agent: v, allowed: false });
+      break;
     case 'push-kinds':
       debug.kinds = v;
       break;
@@ -421,7 +426,7 @@ try {
   assert.equal(state.debug.kinds.channel, 'none');
   state.guests.origin = '';
   await go('apps');
-  assert.doesNotMatch(await content('main'), /Call events/);
+  assert.doesNotMatch(await content('main'), /Apps that hear calls/);
   await click('apphost:0');
   await submit();
   assert.equal(state.guests.origin, origin);
@@ -446,21 +451,40 @@ try {
   await p.reload();
   await ready();
   await go('apps');
+  assert.match(await content('main'), /Apps that hear calls/);
   assert.match(await content('main'), /No app has asked for call events/);
   state.guests.listeners = [
     { agent: 'calls', allowed: false },
     { agent: 'grubbery', allowed: false },
+    { agent: 'spider', allowed: false },
+    { agent: 'retired', allowed: true },
   ];
   await tick();
   await wait('[data-do="appEvents:0"]');
   assert.match(await content('main'), /all apps that Grubbery/);
+  assert.match(await content('main'), /every thread on your ship/);
   await click('appEvents:0');
   assert.deepEqual(actions.at(-1), { 'app-events': { agent: 'calls', allow: true } });
   assert.equal(await p.$eval('[data-do="appEvents:0"]', b => b.ariaChecked), 'true');
   await click('appEvents:0');
   assert.deepEqual(actions.at(-1), { 'app-events': { agent: 'calls', allow: false } });
-  assert(state.guests.apps[0].allowed);
-  console.log('ok  wire 20 call event access is separate from hosting');
+  await click('forgetEvents:3');
+  await click('cancel');
+  assert.equal(state.guests.listeners.length, 4);
+  await click('forgetEvents:3');
+  refuse = 'app-events-forget';
+  await submit();
+  assert.match(await content('dialog .error'), /refused/);
+  await submit();
+  assert.deepEqual(actions.at(-1), { 'app-events-forget': 'retired' });
+  assert.doesNotMatch(await content('main'), /retired/);
+  await click('appEvents:0');
+  await click('forgetEvents:0');
+  await submit();
+  assert.deepEqual(actions.at(-1), { 'app-events-forget': 'calls' });
+  assert.equal(await p.$eval('[data-do="appEvents:2"]', b => b.ariaChecked), 'false');
+  assert(state.guests.apps[0].allowed && !state.debug.senders[0].allowed);
+  console.log('ok  call event switches, removal and re-registration are separate from hosting and alerts');
   for (const width of [320, 390, 680, 1110]) {
     await p.setViewport({ width, height: 710 });
     for (const tab of ['server', 'callers', 'lines', 'guests', 'alerts', 'apps', 'devices', 'status']) {

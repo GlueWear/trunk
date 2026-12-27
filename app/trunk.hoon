@@ -76,6 +76,9 @@
       state-18
       state-19
       state-20
+      state-21
+      state-22
+      state-23
   ==
 +$  state-0  [%0 ~]
 +$  state-1  [%1 ice=(list ice-server:trunk)]
@@ -293,6 +296,23 @@
       [%notice tag=@t title=@t body=@t open=json]
       [%badge n=@ud]
   ==
+::  a push that may be sent again, as states 16 to 22 saved it
++$  flight-16  [id=@t target=@ hint=hint-16 tries=@ud]
++$  hint-16
+  $%  $:  %message
+          whom=@t
+          id=@t
+          parent=(unit @t)
+          author=(unit @t)
+          preview=(unit @t)
+      ==
+      [%read whom=@t]
+      [%ring from=@p id=@t]
+      [%ring-cancel id=@t reason=@t]
+      [%test nonce=@t]
+      [%notice from=@t via=@t tag=@t title=@t body=@t open=json]
+      [%badge n=@ud]
+  ==
 ::  %16 knows which apps send notices (wire 14): each one's switch,
 ::  its count this hour against its own hourly cap, and its
 ::  history, for the trunk page.
@@ -315,7 +335,9 @@
       meta=(map @t device-meta:trunk-push)
       drops=(list drop:trunk-push)
       badge=badge-state:trunk-push
-      flight=(map @uv flight:trunk-push)
+      ::  pinned: +hint:trunk-push's %message gained title and avatar in
+      ::  state-23
+      flight=(map @uv flight-16)
       senders=(map @t sender:trunk-push)
   ==
 ::  %17 seats guests (wire 16): people with no ship, by an invite the
@@ -343,7 +365,7 @@
       meta=(map @t device-meta:trunk-push)
       drops=(list drop:trunk-push)
       badge=badge-state:trunk-push
-      flight=(map @uv flight:trunk-push)
+      flight=(map @uv flight-16)
       senders=(map @t sender:trunk-push)
       invites=(map @t invite:trunk)
       apps=(map [agent=@tas room=@t] app-room:trunk)
@@ -370,7 +392,7 @@
       meta=(map @t device-meta:trunk-push)
       drops=(list drop:trunk-push)
       badge=badge-state:trunk-push
-      flight=(map @uv flight:trunk-push)
+      flight=(map @uv flight-16)
       senders=(map @t sender:trunk-push)
       invites=(map @t invite:trunk)
       apps=(map [agent=@tas room=@t] app-room:trunk)
@@ -399,7 +421,7 @@
       meta=(map @t device-meta:trunk-push)
       drops=(list drop:trunk-push)
       badge=badge-state:trunk-push
-      flight=(map @uv flight:trunk-push)
+      flight=(map @uv flight-16)
       senders=(map @t sender:trunk-push)
       invites=(map @t invite:trunk)
       apps=(map [app=@t room=@t] app-room:trunk)
@@ -427,6 +449,99 @@
       meta=(map @t device-meta:trunk-push)
       drops=(list drop:trunk-push)
       badge=badge-state:trunk-push
+      flight=(map @uv flight-16)
+      senders=(map @t sender:trunk-push)
+      invites=(map @t invite:trunk)
+      apps=(map [app=@t room=@t] app-room:trunk)
+      hosts=(map @t ?)
+      links=(map @t guest-link:trunk)
+      app-links=(map @t app-link:trunk)
+      origin=@t
+  ==
+::  %21 has the agents that asked to hear call events (wire 20), and
+::  whether the owner lets each.
++$  state-21
+  $:  %21
+      ice=(list ice-server:trunk)
+      sfu=sfu-config:trunk
+      hosted=(map @t room:trunk)
+      known=lines:trunk
+      asked=(map [=ship name=@t] @da)
+      pol=policy:trunk
+      present=(map @t (map ship @da))
+      recording=(map @t (map ship @da))
+      beat=(unit @da)
+      push=(map @t push-device:trunk)
+      seen=(map @t @da)
+      rung=rung:trunk-push
+      kinds=push-kinds:trunk
+      log=(list push-note:trunk)
+      meta=(map @t device-meta:trunk-push)
+      drops=(list drop:trunk-push)
+      badge=badge-state:trunk-push
+      flight=(map @uv flight-16)
+      senders=(map @t sender:trunk-push)
+      invites=(map @t invite:trunk)
+      apps=(map [app=@t room=@t] app-room:trunk)
+      hosts=(map @t ?)
+      links=(map @t guest-link:trunk)
+      app-links=(map @t app-link:trunk)
+      origin=@t
+      listeners=(map @t ?)
+  ==
+::  %22 has the rings nobody has answered yet, each with its offer, for
+::  a client that opens /calls after they came (wire 21).
++$  state-22
+  $:  %22
+      ice=(list ice-server:trunk)
+      sfu=sfu-config:trunk
+      hosted=(map @t room:trunk)
+      known=lines:trunk
+      asked=(map [=ship name=@t] @da)
+      pol=policy:trunk
+      present=(map @t (map ship @da))
+      recording=(map @t (map ship @da))
+      beat=(unit @da)
+      push=(map @t push-device:trunk)
+      seen=(map @t @da)
+      rung=rung:trunk-push
+      kinds=push-kinds:trunk
+      log=(list push-note:trunk)
+      meta=(map @t device-meta:trunk-push)
+      drops=(list drop:trunk-push)
+      badge=badge-state:trunk-push
+      flight=(map @uv flight-16)
+      senders=(map @t sender:trunk-push)
+      invites=(map @t invite:trunk)
+      apps=(map [app=@t room=@t] app-room:trunk)
+      hosts=(map @t ?)
+      links=(map @t guest-link:trunk)
+      app-links=(map @t app-link:trunk)
+      origin=@t
+      listeners=(map @t ?)
+      waiting=(map ship [id=@t at=@da offer=(unit [sdp=@t fpr=@t])])
+  ==
+::  %23 widens the %message hints in flight with the sender's display
+::  title and avatar URL, read from %contacts at push time (wire 22).
++$  state-23
+  $:  %23
+      ice=(list ice-server:trunk)
+      sfu=sfu-config:trunk
+      hosted=(map @t room:trunk)
+      known=lines:trunk
+      asked=(map [=ship name=@t] @da)
+      pol=policy:trunk
+      present=(map @t (map ship @da))
+      recording=(map @t (map ship @da))
+      beat=(unit @da)
+      push=(map @t push-device:trunk)
+      seen=(map @t @da)
+      rung=rung:trunk-push
+      kinds=push-kinds:trunk
+      log=(list push-note:trunk)
+      meta=(map @t device-meta:trunk-push)
+      drops=(list drop:trunk-push)
+      badge=badge-state:trunk-push
       flight=(map @uv flight:trunk-push)
       senders=(map @t sender:trunk-push)
       invites=(map @t invite:trunk)
@@ -435,6 +550,8 @@
       links=(map @t guest-link:trunk)
       app-links=(map @t app-link:trunk)
       origin=@t
+      listeners=(map @t ?)
+      waiting=(map ship [id=@t at=@da offer=(unit [sdp=@t fpr=@t])])
   ==
 +$  card  card:agent:gall
 ::  the actions another agent may send for its own rooms (wire 16)
@@ -458,9 +575,16 @@
 ::  an error: a poke gall could not cast, a switch that did nothing.
 ::  With a version the client can say "your ship's Trunk is too old"
 ::  instead of appearing broken.
-++  wire-version  19
+++  wire-version  22
 ++  present-ttl  ~s90
 ++  invite-cap  256
+::  how many agents may be on the list of call event listeners
+++  listener-cap  64
+::  how many ships' unanswered rings we keep for a client that opens
+::  /calls late, and the largest offer kept with one, in bytes. An SDP
+::  is a few kilobytes. Ships on the allow list are always kept.
+++  waiting-cap  16
+++  offer-cap  65.536
 ::  ...and how many of them one host may have there
 ++  host-line-cap  32
 ::  how many lines one ship will host. A remote admin can open one, so
@@ -488,8 +612,22 @@
   |=  f=flight-15
   ^-  flight:trunk-push
   :^  id.f  target.f
-    ?.  ?=(%notice -.hint.f)  hint.f
-    [%notice '' '' +.hint.f]
+    ?-  -.hint.f
+      %message  [%message whom.hint.f id.hint.f parent.hint.f author.hint.f ~ ~ preview.hint.f]
+      %notice   [%notice '' '' +.hint.f]
+      ?(%read %ring %ring-cancel %test %badge)  hint.f
+    ==
+  tries.f
+::
+++  upgrade-flight-16
+  |=  old=(map @uv flight-16)
+  ^-  (map @uv flight:trunk-push)
+  %-  ~(run by old)
+  |=  f=flight-16
+  ^-  flight:trunk-push
+  :^  id.f  target.f
+    ?.  ?=(%message -.hint.f)  hint.f
+    [%message whom.hint.f id.hint.f parent.hint.f author.hint.f ~ ~ preview.hint.f]
   tries.f
 ::
 ::  +upgrade-rooms: rooms before state-6 had only [title members].
@@ -559,8 +697,8 @@
 ::  that may open one here, does not take them back. Its presence goes
 ::  too, or the presence timer would re-arm for a line that is gone.
 ++  forget-room
-  |=  [name=@t s=state-20]
-  ^-  state-20
+  |=  [name=@t s=state-23]
+  ^-  state-23
   %=  s
     hosted     (~(del by hosted.s) name)
     invites    (drop-invites:trunk-guest name invites.s)
@@ -574,7 +712,7 @@
 ::  +$ policy, which forks to %allow and locks the ship down.
 ++  open-policy  `policy:trunk`[%open ~ ~]
 --
-=|  state-20
+=|  state-23
 =*  state  -
 ^-  agent:gall
 =<
@@ -602,15 +740,15 @@
   ::  every load binds /apps/trunk again; eyre keeps it ours
   =-  [[bind-card:hc -<] ->]
   ?-  -.old
-    %0  `this(state [%20 ~ ['' '' ''] ~ ~ ~ open-policy ~ ~ ~ ~ ~ ~ all-kinds:trunk-push ~ ~ ~ [~ ~ ~] ~ ~ ~ ~ ~ ~ ~ ''])
-    %1  `this(state [%20 ice.old ['' '' ''] ~ ~ ~ open-policy ~ ~ ~ ~ ~ ~ all-kinds:trunk-push ~ ~ ~ [~ ~ ~] ~ ~ ~ ~ ~ ~ ~ ''])
-    %2  `this(state [%20 ice.old sfu.old (upgrade-rooms hosted.old) ~ ~ open-policy ~ ~ ~ ~ ~ ~ all-kinds:trunk-push ~ ~ ~ [~ ~ ~] ~ ~ ~ ~ ~ ~ ~ ''])
+    %0  `this(state [%23 ~ ['' '' ''] ~ ~ ~ open-policy ~ ~ ~ ~ ~ ~ all-kinds:trunk-push ~ ~ ~ [~ ~ ~] ~ ~ ~ ~ ~ ~ ~ '' ~ ~])
+    %1  `this(state [%23 ice.old ['' '' ''] ~ ~ ~ open-policy ~ ~ ~ ~ ~ ~ all-kinds:trunk-push ~ ~ ~ [~ ~ ~] ~ ~ ~ ~ ~ ~ ~ '' ~ ~])
+    %2  `this(state [%23 ice.old sfu.old (upgrade-rooms hosted.old) ~ ~ open-policy ~ ~ ~ ~ ~ ~ all-kinds:trunk-push ~ ~ ~ [~ ~ ~] ~ ~ ~ ~ ~ ~ ~ '' ~ ~])
     %3
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  (upgrade-rooms hosted.old)
-      (upgrade-lines known.old)  ~  open-policy  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+  :*  %23  ice.old  sfu.old  (upgrade-rooms hosted.old)
+      (upgrade-lines known.old)  ~  open-policy  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  upgrading must not silently start refusing calls, so an existing
   ::  ship keeps ringing for anyone until its owner says otherwise.
@@ -618,8 +756,8 @@
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  (upgrade-rooms hosted.old)
-      (upgrade-lines known.old)  (stamp-asked asked.old now.bowl)  open-policy  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+  :*  %23  ice.old  sfu.old  (upgrade-rooms hosted.old)
+      (upgrade-lines known.old)  (stamp-asked asked.old now.bowl)  open-policy  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  existing rooms gain no admins and no anonymous listening: both
   ::  are things you opt into, never things an upgrade turns on.
@@ -627,8 +765,8 @@
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  (upgrade-rooms hosted.old)
-      (upgrade-lines known.old)  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+  :*  %23  ice.old  sfu.old  (upgrade-rooms hosted.old)
+      (upgrade-lines known.old)  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %6 already had admins and the listen flag; it gains only the
   ::  per-room SFU, unset.
@@ -636,16 +774,16 @@
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  (~(run by hosted.old) |=(r=old-room-6 `room:trunk`[title.r members.r admins.r listen.r ~ ~ ~ ~ ~ ~]))
-      (upgrade-lines known.old)  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+  :*  %23  ice.old  sfu.old  (~(run by hosted.old) |=(r=old-room-6 `room:trunk`[title.r members.r admins.r listen.r ~ ~ ~ ~ ~ ~]))
+      (upgrade-lines known.old)  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %7 rooms gain the group binding, unset.
     %7
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  (~(run by hosted.old) |=(r=old-room-7 `room:trunk`[title.r members.r admins.r listen.r sfu.r ~ ~ ~ ~ ~]))
-      known.old  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+  :*  %23  ice.old  sfu.old  (~(run by hosted.old) |=(r=old-room-7 `room:trunk`[title.r members.r admins.r listen.r sfu.r ~ ~ ~ ~ ~]))
+      known.old  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %8 rooms gain the role gates and mute set, unset, and empty
   ::  seat-roles. Sweep the group mirror now if its watch is live:
@@ -654,8 +792,8 @@
   ::  next happens to change.
     %8
   =.  state
-    :*  %20  ice.old  sfu.old  (~(run by hosted.old) |=(r=old-room-8 `room:trunk`[title.r members.r admins.r listen.r sfu.r group.r ~ ~ ~ ~]))
-        known.old  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+    :*  %23  ice.old  sfu.old  (~(run by hosted.old) |=(r=old-room-8 `room:trunk`[title.r members.r admins.r listen.r sfu.r group.r ~ ~ ~ ~]))
+        known.old  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
     ==
   =/  w  (~(get by wex.bowl) [/groups-mirror our.bowl %groups])
   ?.  ?~(w %.n acked.u.w)  `this
@@ -666,42 +804,42 @@
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
-      known.old  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+  :*  %23  ice.old  sfu.old  hosted.old
+      known.old  (stamp-asked asked.old now.bowl)  pol.old  ~  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %10 gains the recording set, unset.
     %10
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
-      known.old  (stamp-asked asked.old now.bowl)  pol.old  present.old  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+  :*  %23  ice.old  sfu.old  hosted.old
+      known.old  (stamp-asked asked.old now.bowl)  pol.old  present.old  ~  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %11 gains dated asks so they can be pruned.
     %11
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
+  :*  %23  ice.old  sfu.old  hosted.old
       known.old  (stamp-asked asked.old now.bowl)  pol.old
-      present.old  recording.old  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+      present.old  recording.old  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
     %12
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
+  :*  %23  ice.old  sfu.old  hosted.old
       known.old  asked.old  pol.old
-      present.old  recording.old  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+      present.old  recording.old  ~  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %13 gains the push registry, empty.
     %13
   :-  ~
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
+  :*  %23  ice.old  sfu.old  hosted.old
       known.old  asked.old  pol.old
-      present.old  recording.old  beat.old  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+      present.old  recording.old  beat.old  ~  ~  ~  all-kinds:trunk-push  ~  ~  ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %14 gains the push switches, all on, and an empty log. Its rung
   ::  calls are dropped: they did not keep which devices rang, and they
@@ -710,79 +848,118 @@
   :-  (activity-cards:hc push.old)
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
+  :*  %23  ice.old  sfu.old  hosted.old
       known.old  asked.old  pol.old
       present.old  recording.old  beat.old
       push.old  seen.old  ~  all-kinds:trunk-push  ~
       (~(run by push.old) |=(* `device-meta:trunk-push`[now.bowl ~ ~]))
-      ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''
+      ~  [~ ~ ~]  ~  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %15 gains the app senders, none yet, and keeps its retries
     %15
   :-  (activity-cards:hc push.old)
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
+  :*  %23  ice.old  sfu.old  hosted.old
       known.old  asked.old  pol.old
       present.old  recording.old  beat.old
       push.old  seen.old  rung.old  kinds.old  log.old
-      meta.old  drops.old  badge.old  (upgrade-flight flight.old)  ~  ~  ~  ~  ~  ~  ''
+      meta.old  drops.old  badge.old  (upgrade-flight flight.old)  ~  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %16 gains guest seats: no invites, no app rooms, no app may host
     %16
   :-  (activity-cards:hc push.old)
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
+  :*  %23  ice.old  sfu.old  hosted.old
       known.old  asked.old  pol.old
       present.old  recording.old  beat.old
       push.old  seen.old  rung.old  kinds.old  log.old
-      meta.old  drops.old  badge.old  flight.old  senders.old  ~  ~  ~  ~  ~  ''
+      meta.old  drops.old  badge.old  (upgrade-flight-16 flight.old)  senders.old  ~  ~  ~  ~  ~  ''  ~  ~
   ==  ==
   ::  %17 gains permanent guest links, none yet
     %17
   :-  (activity-cards:hc push.old)
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
+  :*  %23  ice.old  sfu.old  hosted.old
       known.old  asked.old  pol.old
       present.old  recording.old  beat.old
       push.old  seen.old  rung.old  kinds.old  log.old
-      meta.old  drops.old  badge.old  flight.old  senders.old
-      invites.old  (rekey-apps apps.old)  (rekey-hosts hosts.old)  ~  ~  ''
+      meta.old  drops.old  badge.old  (upgrade-flight-16 flight.old)  senders.old
+      invites.old  (rekey-apps apps.old)  (rekey-hosts hosts.old)  ~  ~  ''  ~  ~
   ==  ==
   ::  %18 keys app rooms and switches by app, which may be named
     %18
   :-  (activity-cards:hc push.old)
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
+  :*  %23  ice.old  sfu.old  hosted.old
       known.old  asked.old  pol.old
       present.old  recording.old  beat.old
       push.old  seen.old  rung.old  kinds.old  log.old
-      meta.old  drops.old  badge.old  flight.old  senders.old
-      invites.old  (rekey-apps apps.old)  (rekey-hosts hosts.old)  links.old  ~  ''
+      meta.old  drops.old  badge.old  (upgrade-flight-16 flight.old)  senders.old
+      invites.old  (rekey-apps apps.old)  (rekey-hosts hosts.old)  links.old  ~  ''  ~  ~
   ==  ==
   ::  %19 gains apps' guest links, none yet, and no public address
     %19
   :-  (weld (activity-cards:hc push.old) (mirror-sub-cards:hc hosted.old))
   %=  this
     state
-  :*  %20  ice.old  sfu.old  hosted.old
+  :*  %23  ice.old  sfu.old  hosted.old
       known.old  asked.old  pol.old
       present.old  recording.old  beat.old
       push.old  seen.old  rung.old  kinds.old  log.old
-      meta.old  drops.old  badge.old  flight.old  senders.old
-      invites.old  apps.old  hosts.old  links.old  ~  ''
+      meta.old  drops.old  badge.old  (upgrade-flight-16 flight.old)  senders.old
+      invites.old  apps.old  hosts.old  links.old  ~  ''  ~  ~
+  ==  ==
+  ::  %20 gains the call event listeners, none yet
+    %20
+  :-  (weld (activity-cards:hc push.old) (mirror-sub-cards:hc hosted.old))
+  %=  this
+    state
+  :*  %23  ice.old  sfu.old  hosted.old
+      known.old  asked.old  pol.old
+      present.old  recording.old  beat.old
+      push.old  seen.old  rung.old  kinds.old  log.old
+      meta.old  drops.old  badge.old  (upgrade-flight-16 flight.old)  senders.old
+      invites.old  apps.old  hosts.old  links.old  app-links.old  origin.old  ~  ~
+  ==  ==
+  ::  %21 gains the rings still waiting, none yet
+    %21
+  :-  (weld (activity-cards:hc push.old) (mirror-sub-cards:hc hosted.old))
+  %=  this
+    state
+  :*  %23  ice.old  sfu.old  hosted.old
+      known.old  asked.old  pol.old
+      present.old  recording.old  beat.old
+      push.old  seen.old  rung.old  kinds.old  log.old
+      meta.old  drops.old  badge.old  (upgrade-flight-16 flight.old)  senders.old
+      invites.old  apps.old  hosts.old  links.old  app-links.old  origin.old  listeners.old  ~
+  ==  ==
+  ::  %22 gains the sender's title and avatar on messages in flight
+    %22
+  :-  (weld (activity-cards:hc push.old) (mirror-sub-cards:hc hosted.old))
+  %=  this
+    state
+  :*  %23  ice.old  sfu.old  hosted.old
+      known.old  asked.old  pol.old
+      present.old  recording.old  beat.old
+      push.old  seen.old  rung.old  kinds.old  log.old
+      meta.old  drops.old  badge.old  (upgrade-flight-16 flight.old)  senders.old
+      invites.old  apps.old  hosts.old  links.old  app-links.old  origin.old  listeners.old  waiting.old
   ==  ==
   ::  a reload: re-arm the activity watch if it went missing.
-    %20  [(weld (activity-cards:hc push.old) (mirror-sub-cards:hc hosted.old)) this(state old)]
+    %23  [(weld (activity-cards:hc push.old) (mirror-sub-cards:hc hosted.old)) this(state old)]
   ==
-
 ::
 ++  on-poke
   |=  [=mark =vase]
   ^-  (quip card _this)
+  =;  out=(quip card _this)
+    ::  the page's route runs this arm again, which already added them
+    ?:  =(%handle-http-request mark)  out
+    [(overhear:hc -.out) +.out]
   ?+    mark  (on-poke:def mark vase)
   ::
   ::  local client actions
@@ -929,6 +1106,20 @@
         %app-hosting
       `this(hosts.state (~(put by hosts.state) agent.act allow.act))
     ::
+    ::  whether an agent may hear call events (wire 20), which no agent
+    ::  may set for itself. It keeps its watch and is told of the change.
+        %app-events
+      ?>  (~(has by listeners.state) agent.act)
+      :-  ~[(heard-fact:hc ~[/events/[agent.act]] (access-to-json:trunk-json allow.act))]
+      this(listeners.state (~(put by listeners.state) agent.act allow.act))
+    ::
+    ::  take an agent off that list, for one that is gone. A new agent of
+    ::  the same name must then ask again, and so must a live one: the
+    ::  kick has it watch again, which lists it switched off.
+        %app-events-forget
+      :-  ~[[%give %kick ~[/events/[agent.act]] ~]]
+      this(listeners.state (~(del by listeners.state) agent.act))
+    ::
     ::  policy edits. Each echoes the whole policy back on /calls so a
     ::  ship's other devices converge without re-scrying.
         %set-call-mode
@@ -962,6 +1153,7 @@
         ::  and a join we asked of it, so a grant still on its way
         ::  does not take us into its room
         asked.state  (malt (skip ~(tap by asked.state) |=([k=[s=ship @t] *] =(s.k ship.act))))
+        waiting.state  (~(del by waiting.state) ship.act)
       ==
     ::
         %unblock
@@ -1072,6 +1264,8 @@
         ~[(fact:hc [%handled u.settled])]
       ::  ...and un-rings any device we woke with a push, whose app may
       ::  be asleep and never see the %handled.
+      =?  waiting.state  ?=(^ settled)
+        (drop-ring:hc waiting.state ship.act u.settled)
       =^  cancel  state
         ?~  settled  [~ state]
         (settle-cards:hc state u.settled %.y)
@@ -1341,7 +1535,7 @@
       (give 303 ~[['location' '/~/login?redirect=/apps/trunk']] ~)
     ?:  &(get |(=('/apps/trunk' url) =('/apps/trunk/' url)))
       :_  this
-      (give 200 ~[['content-type' 'text/html; charset=utf-8'] ['x-frame-options' 'DENY']] `page)
+      (give 200 ~[['content-type' 'text/html; charset=utf-8'] ['x-frame-options' 'SAMEORIGIN']] `page)
     ?.  &(=(%'POST' method.request.req) =('/apps/trunk/action' url))
       :_(this (give 404 ~ ~))
     =/  type
@@ -1363,6 +1557,19 @@
     ?:  (~(has in block.pol.state) src.bowl)
       %-  (slog leaf+"trunk: dropped {<-.sig>} from blocked {<src.bowl>}" ~)
       `this
+    ::  a call id is a client's uuid. A stranger's reaches other agents,
+    ::  so it does not get to be any size.
+    ?:  %+  gth
+          %+  met  3
+          ?-  -.sig
+            %ring    id.sig
+            %offer   id.sig
+            %accept  id.sig
+            %reject  id.sig
+            %hangup  id.sig
+          ==
+        id-cap:trunk-push
+      `this
     ::  The mode gates rings only. The rest of an exchange, the offer,
     ::  accept and hangup, has to pass even from a ship the mode would
     ::  refuse, because WE may have called THEM: gating those on the
@@ -1380,6 +1587,7 @@
         ==
       %-  (slog leaf+"trunk: refused ring from {<src.bowl>}" ~)
       `this
+    =.  waiting.state  (keep-ring:hc src.bowl sig)
     ::  a device whose app is asleep hears the ring only by push
     =^  pushed  state  (signal-cards:hc state src.bowl sig)
     =?  log.state  &(?=(%ring -.sig) ?=(^ push.state))
@@ -1618,6 +1826,9 @@
       this(known.state (~(put by known.state) [src.bowl name.msg] line))
     ::
         %shut
+      ::  only for a line we were told of, as with %present
+      ?:  (~(has in block.pol.state) src.bowl)  `this
+      ?.  (~(has by known.state) [src.bowl name.msg])  `this
       :-  ~[(fact:hc [%shut src.bowl name.msg])]
       this(known.state (~(del by known.state) [src.bowl name.msg]))
     ::
@@ -1722,9 +1933,11 @@
       ?.  (~(has by known.state) [src.bowl name.msg])  `this
       :_(this ~[(fact:hc [%present src.bowl name.msg n.msg])])
     ::
-    ::  the host answering our %who: same known-line guard as %present.
+    ::  the host answering our %who: same known-line guard as %present,
+    ::  and the host picks the list, so it stays roster-sized.
         %on-line
       ?:  (~(has in block.pol.state) src.bowl)  `this
+      ?:  (gth ~(wyt in who.msg) roster-cap)  `this
       ?.  (~(has by known.state) [src.bowl name.msg])  `this
       :_(this ~[(fact:hc [%on-line src.bowl name.msg who.msg])])
     ==
@@ -1741,7 +1954,10 @@
   ?+  path  (on-watch:def path)
   ::  invite codes, listen links and our own tickets ride /calls, so it
   ::  is the owner's sessions' (eyre: Talon, the page) and the dojo's
-    [%calls ~]  ?>(by-owner:hc `this)
+  ::  A client that opens it while a ship is ringing gets that ring and
+  ::  its offer again (wire 21): both were given once, to whoever was
+  ::  watching then, and without the offer it cannot answer.
+    [%calls ~]  ?>(by-owner:hc [waiting-cards:hc this])
   ::  an app's answers about its rooms (wire 16), for that app alone.
   ::  Gall names the watching agent in sap.bowl.
       [%app @ ~]
@@ -1755,6 +1971,17 @@
     ?>  ?=([%gall @ *] sap.bowl)
     ?>  =(i.t.sap.bowl i.t.path)
     `this
+  ::  call events (wire 20), for that agent alone. The watch is how an
+  ::  agent asks: it goes on the trunk page switched off, is told so,
+  ::  and hears nothing more until the owner switches it on.
+      [%events @ ~]
+    ?>  ?=([%gall @ *] sap.bowl)
+    ?>  =(i.t.sap.bowl i.t.path)
+    =/  allowed  (~(get by listeners.state) i.t.path)
+    ?>  |(?=(^ allowed) (lth ~(wyt by listeners.state) listener-cap))
+    :-  ~[(heard-fact:hc ~ (access-to-json:trunk-json (fall allowed %.n)))]
+    ?^  allowed  this
+    this(listeners.state (~(put by listeners.state) i.t.path %.n))
   ==
 ::
 ++  on-peek
@@ -1785,12 +2012,13 @@
       [%x %guests ~]
     =/  live  (live:trunk-guest invites.state now.bowl ~(key by hosted.state))
     =/  apps  (prune-apps:trunk-guest apps.state now.bowl)
-    ``json+!>((guests-to-json:trunk-json live links.state apps hosts.state origin.state))
+    ``json+!>((guests-to-json:trunk-json live links.state apps hosts.state origin.state listeners.state))
   ==
 ::
 ++  on-agent
   |=  [=wire =sign:agent:gall]
   ^-  (quip card _this)
+  =;  out=(quip card _this)  [(overhear:hc -.out) +.out]
   ::  our own %activity, watched while any device is registered: /v4
   ::  for new posts, /v4/reads for reads, which %activity gives only
   ::  there.
@@ -1821,7 +2049,7 @@
         =.  log.state
           (note:trunk-push log.state now.bowl "could not read an activity fact")
         `this
-      =/  [cards=(list card) new=state-20 what=(unit tape)]  p.res
+      =/  [cards=(list card) new=state-23 what=(unit tape)]  p.res
       =.  state  new
       =?  log.state  ?=(^ what)  (note:trunk-push log.state now.bowl u.what)
       [cards this]
@@ -1930,6 +2158,7 @@
 ++  on-arvo
   |=  [=wire =sign-arvo]
   ^-  (quip card _this)
+  =;  out=(quip card _this)  [(overhear:hc -.out) +.out]
   ::  a push hint's answer. Only "gone for good" changes anything;
   ::  iris's progress and cancels are absorbed, not crashed on.
   ::  The wire is /push/send/<id>/<target hash>/<kind>/<nonce>. Pushes
@@ -2061,6 +2290,33 @@
   ^-  card
   [%give %fact ~[/calls] %trunk-update !>(update)]
 ::
+++  heard-fact
+  |=  [paths=(list path) =json]
+  ^-  card
+  [%give %fact paths %json !>(json)]
+::
+::  +overhear: every update an event gives on /calls, copied to the
+::  agents the owner lets hear call events, when +heard:trunk-json says
+::  it is one of theirs. All of an event's cards pass through here, so
+::  a new place that gives a fact needs no thought, and a new kind of
+::  update stays on /calls until +heard names it.
+::
+++  overhear
+  |=  cards=(list card)
+  ^-  (list card)
+  =/  paths=(list path)
+    %+  murn  ~(tap by listeners.state)
+    |=([agent=@t allowed=?] ?.(allowed ~ `/events/[agent]))
+  ?~  paths  cards
+  %-  zing
+  %+  turn  cards
+  |=  =card
+  ^-  (list _card)
+  ?.  ?=([%give %fact [[%calls ~] ~] %trunk-update *] card)  ~[card]
+  =/  jon  (heard:trunk-json !<(update:trunk q.cage.p.card))
+  ?~  jon  ~[card]
+  ~[card (heard-fact paths u.jon)]
+::
 ::  +room-wire: the wire an ask or peek rides to a host.
 ::
 ::  One fixed wire per peer meant one ames flow per peer, forever:
@@ -2117,6 +2373,74 @@
     %open   %.y
     %allow  (~(has in allow.pol.state) who)
   ==
+::
+::  +keep-ring: the rings still waiting, after a signal from `from`.
+::  Each ship has one, its newest, with its latest offer. A ring past
+::  +ring-for is dropped here, and never given by +waiting-cards.
+::  ponytail: two devices of one ship ringing us at once keep only the
+::  second. Key the map by id too if that ever matters.
+::
+++  keep-ring
+  |=  [from=ship =sig:trunk]
+  ^-  _waiting.state
+  =/  kept
+    ^+  waiting.state
+    %-  malt
+    (skim ~(tap by waiting.state) |=([* id=@t at=@da *] (still-rings at)))
+  =/  had  (~(get by kept) from)
+  ?-    -.sig
+      %accept  kept
+      %reject  (drop-ring kept from id.sig)
+      %hangup  (drop-ring kept from id.sig)
+      %ring
+    ::  the same ring sent again keeps its offer
+    ?:  &(?=(^ had) =(id.u.had id.sig))  kept
+    ?:  ?&  ?=(~ had)
+            (gte ~(wyt by kept) waiting-cap)
+            !(~(has in allow.pol.state) from)
+        ==
+      kept
+    (~(put by kept) from [id.sig now.bowl ~])
+  ::
+      %offer
+    ?~  had  kept
+    ?.  =(id.u.had id.sig)  kept
+    ?:  (gth (add (met 3 sdp.sig) (met 3 fpr.sig)) offer-cap)  kept
+    (~(put by kept) from u.had(offer `[sdp.sig fpr.sig]))
+  ==
+::
+++  still-rings
+  |=(at=@da (lte now.bowl (add at ring-for:trunk-push)))
+::
+::  +drop-ring: that call is settled. Another call from the same ship
+::  still rings.
+++  drop-ring
+  |=  [kept=_waiting.state from=ship id=@t]
+  ^+  kept
+  =/  had  (~(get by kept) from)
+  ?~  had  kept
+  ?.(=(id.u.had id) kept (~(del by kept) from))
+::
+::  +waiting-cards: the rings still waiting, oldest first, each before
+::  its offer, for the one session that just opened /calls. The empty
+::  path list is what keeps them from every other watcher, and from the
+::  agents +overhear copies to. The policy may have changed since.
+::
+++  waiting-cards
+  ^-  (list card)
+  %-  zing
+  %+  turn
+    %+  sort  ~(tap by waiting.state)
+    |=([a=[* id=@t at=@da *] b=[* id=@t at=@da *]] (lth at.a at.b))
+  |=  [from=ship id=@t at=@da offer=(unit [sdp=@t fpr=@t])]
+  ^-  (list card)
+  ?.  &((still-rings at) (may-ring from))  ~
+  =/  give
+    |=  =sig:trunk
+    ^-  card
+    [%give %fact ~ %trunk-update !>(`update:trunk`[%recv from sig])]
+  :-  (give [%ring id])
+  ?~(offer ~ ~[(give [%offer id u.offer])])
 ::
 ::  +roles-of: the mirrored group roles `who` holds in this room.
 ::  Empty for anyone the mirror has never seen, which on an unbound
@@ -2671,11 +2995,11 @@
 ::  answer, after a wait.
 ::
 ++  send
-  |=  [s=state-20 to=(map @t push-device:trunk) =hint:trunk-push]
-  ^-  [(list card) state-20]
+  |=  [s=state-23 to=(map @t push-device:trunk) =hint:trunk-push]
+  ^-  [(list card) state-23]
   =/  todo  ~(tap by to)
   =|  cards=(list card)
-  |-  ^-  [(list card) state-20]
+  |-  ^-  [(list card) state-23]
   ?~  todo  [(flop cards) s]
   =/  nonce=@uv  (sham eny.bowl p.i.todo hint)
   =^  card  s  (one s p.i.todo q.i.todo nonce hint)
@@ -2686,8 +3010,8 @@
 ::  again, and the count an iPhone was given
 ::
 ++  one
-  |=  [s=state-20 id=@t dev=push-device:trunk nonce=@uv =hint:trunk-push]
-  ^-  [(unit card) state-20]
+  |=  [s=state-23 id=@t dev=push-device:trunk nonce=@uv =hint:trunk-push]
+  ^-  [(unit card) state-23]
   =/  count=(unit @ud)
     ?:  ?=(%badge -.hint)  `n.hint
     ?.  ?=(?(%message %notice) -.hint)  ~
@@ -2717,8 +3041,8 @@
 ::  out as it is now, not as it was.
 ::
 ++  resend
-  |=  [s=state-20 nonce=@uv fly=flight:trunk-push dev=push-device:trunk]
-  ^-  [(list card) state-20]
+  |=  [s=state-23 nonce=@uv fly=flight:trunk-push dev=push-device:trunk]
+  ^-  [(list card) state-23]
   =/  =hint:trunk-push
     ?.  &(?=(%badge -.hint.fly) ?=(^ n.badge.s))  hint.fly
     [%badge (need n.badge.s)]
@@ -2737,8 +3061,8 @@
 ::  their mark bumps. Runs under mule in +on-agent.
 ::
 ++  activity-hints
-  |=  [s=state-20 reads=? =cage]
-  ^-  [(list card) state-20 (unit tape)]
+  |=  [s=state-23 reads=? =cage]
+  ^-  [(list card) state-23 (unit tape)]
   ?.  ?:  reads  ?=([%read *] q.q.cage)
       ?=([?(%add %activity) *] q.q.cage)
     [~ s ~]
@@ -2799,16 +3123,22 @@
   ::  carries it. One we do not push leaves the count alone, so
   ::  %activity's next fact differs and the badge timer sends it.
   =?  n.badge.s  ?=(^ n.badge.s)  `+(u.n.badge.s)
-  ::  only an iPhone's alert shows the text, so only then is it read
+  ::  only an iPhone's alert shows the text, name and avatar, so only then are they read
   =/  ios=?
     (lien ~(val by push.s) |=(d=push-device:trunk ?=(%ios-gateway -.target.d)))
+  =/  who=(unit @t)  (author:trunk-push id.u.post)
+  =/  prof=[title=(unit @t) avatar=(unit @t)]
+    ?.(ios [~ ~] (sender-profile who))
   =^  cards  s
     %^  send  s  push.s
     :*  %message
         whom.u.post
         id.u.post
         parent.u.post
-        (author:trunk-push id.u.post)
+        who
+        title.prof
+        ::  nothing of a stranger's is loaded before the owner accepts
+        ?:(invite ~ avatar.prof)
         ?:  invite  `request-text:trunk-push
         ?.(ios ~ (biff content.u.post preview:trunk-push))
     ==
@@ -2820,8 +3150,8 @@
 ::  count and was told another number gets the new one.
 ::
 ++  count-changed
-  |=  [s=state-20 jon=json]
-  ^-  [(list card) state-20]
+  |=  [s=state-23 jon=json]
+  ^-  [(list card) state-23]
   =/  got  (at:trunk-push jon ~['activity' 'base' 'notify-count'])
   ?.  ?=([~ %n *] got)  [~ s]
   =/  n  (rush p.u.got dem)
@@ -2865,12 +3195,62 @@
   ?.  .^(? %gu (snoc base %$))  ~
   (reach-of:trunk-push .^(json %gx (weld base /desk/talon/json)))
 ::
+::  +talon-always-patp: whether the owner chose to ignore nicknames and
+::  show ship handles everywhere. Same %gu-guarded scry as +talon-reach.
+::
+++  talon-always-patp
+  ^-  ?
+  =/  base=path  /(scot %p our.bowl)/settings/(scot %da now.bowl)
+  ?.  .^(? %gu (snoc base %$))  %.n
+  (always-patp-of:trunk-push .^(json %gx (weld base /desk/talon/json)))
+::
+::  +contact-profile-of: live nickname and avatar URL for `who` from
+::  %contacts. %contacts /v1/contact merges local book overlay (mod)
+::  over the peer's card (con) and falls back to peers. The first %gu
+::  asks gall whether the agent runs, and the next ask %contacts whether
+::  it knows the ship, since a %gx for one it does not know blocks. That
+::  second ask came to %contacts in February 2025. On an older %groups
+::  it blocks, and nothing here can catch that.
+::
+++  contact-profile-of
+  |=  who=ship
+  ^-  [name=(unit @t) avatar=(unit @t)]
+  =/  base=path  /(scot %p our.bowl)/contacts/(scot %da now.bowl)
+  ?.  .^(? %gu (snoc base %$))  [~ ~]
+  =/  her=@ta  (scot %p who)
+  ?:  .^(? %gu (weld base /v1/contact/[her]))
+    (contact-profile:trunk-push .^(json %gx (weld base /v1/contact/[her]/json)))
+  ?:  .^(? %gu (weld base /v1/book/[her]))
+    (contact-profile:trunk-push .^(json %gx (weld base /v1/book/[her]/json)))
+  [~ ~]
+::
+::  +sender-profile: display title and avatar URL for a message's author.
+::  Matches Talon's ContactMap.displayName: nickname unless always-patp is
+::  on, else a comet's short mnemonym, else the @p.
+::
+++  sender-profile
+  |=  author=(unit @t)
+  ^-  [title=(unit @t) avatar=(unit @t)]
+  ?~  author  [~ ~]
+  =/  who=(unit ship)  (slaw %p u.author)
+  ?~  who  [~ ~]
+  =/  patp-only=?  talon-always-patp
+  =/  prof=[name=(unit @t) avatar=(unit @t)]
+    (contact-profile-of u.who)
+  =/  fallback=@t
+    ?.  ?=(%pawn (clan:title u.who))  u.author
+    (fall (short:mnemonym u.who (on-groundwire u.who)) u.author)
+  =/  shown=@t
+    ?:  patp-only  fallback
+    (fall name.prof fallback)
+  [`shown avatar.prof]
+::
 ::  +signal-cards: a peer's ring wakes our devices, and its hangup
 ::  un-rings the ones we woke.
 ::
 ++  signal-cards
-  |=  [s=state-20 from=ship =sig:trunk]
-  ^-  [(list card) state-20]
+  |=  [s=state-23 from=ship =sig:trunk]
+  ^-  [(list card) state-23]
   ?+  -.sig  [~ s]
       %ring
     ::  calls switched off, nothing to wake, an id too long to be a
@@ -2906,8 +3286,8 @@
 ::  devices took the call.
 ::
 ++  settle-cards
-  |=  [s=state-20 id=@t answered=?]
-  ^-  [(list card) state-20]
+  |=  [s=state-23 id=@t answered=?]
+  ^-  [(list card) state-23]
   =/  [to=(set @t) new=rung:trunk-push]
     (settle:trunk-push rung.s id answered now.bowl)
   =.  rung.s  new
@@ -2944,7 +3324,7 @@
 ::  +debug: the debug report, with what only the bowl can tell
 ::
 ++  debug
-  |=  s=state-20
+  |=  s=state-23
   ^-  json
   =/  watch
     |=  w=wire
@@ -2995,14 +3375,14 @@
 ::  go as one push.
 ::
 ++  notice
-  |=  $:  s=state-20
+  |=  $:  s=state-23
           declared=(unit @t)
           tag=@t
           title=@t
           body=@t
           open=json
       ==
-  ^-  [(list card) state-20]
+  ^-  [(list card) state-23]
   ?>  ?|(?=(~ declared) (valid-app:trunk-push u.declared))
   ::  `open` goes into the push body as it is, so it must be JSON that
   ::  reads back the same: a poke's noun is never checked otherwise
@@ -3061,8 +3441,8 @@
 ::  +hold: what `x` has waiting is not pushed, and the log says why
 ::
 ++  hold
-  |=  [s=state-20 id=@t x=sender:trunk-push why=tape]
-  ^-  state-20
+  |=  [s=state-23 id=@t x=sender:trunk-push why=tape]
+  ^-  state-23
   =.  senders.s
     %+  ~(put by senders.s)  id
     x(held (add held.x waited.x), waiting ~, waited 0, timer ~)
@@ -3072,8 +3452,8 @@
 ::  a summary of them all, unless the app is over its hourly cap
 ::
 ++  deliver
-  |=  [s=state-20 id=@t x=sender:trunk-push]
-  ^-  [(list card) state-20]
+  |=  [s=state-23 id=@t x=sender:trunk-push]
+  ^-  [(list card) state-23]
   =.  x  (roll-hour:trunk-push x now.bowl)
   =/  who  "notice from {(trip name.x)}"
   ?~  waiting.x  [~ s(senders (~(put by senders.s) id x(timer ~)))]
@@ -3108,8 +3488,8 @@
 ::                      was given before: {"secret":"<32 hex>"}
 ::
 ++  guest-http
-  |=  [s=state-20 eid=@ta req=inbound-request:eyre rest=@t]
-  ^-  [(list card) state-20]
+  |=  [s=state-23 eid=@ta req=inbound-request:eyre rest=@t]
+  ^-  [(list card) state-23]
   =/  method  method.request.req
   ::  the page's script and style (wire 19), under names no code can
   ::  have (a code is a @tas or hex, with no '.'), so the page finds
@@ -3227,8 +3607,8 @@
 ::  all, or a name that is no @tas, crashes.
 ::
 ++  app-action
-  |=  [s=state-20 act=action:trunk]
-  ^-  [(list card) state-20]
+  |=  [s=state-23 act=action:trunk]
+  ^-  [(list card) state-23]
   ?>  ?=([%gall @ *] sap.bowl)
   =/  agent=@tas  i.t.sap.bowl
   ::  a named action is its plain twin, for the app it names
@@ -3258,7 +3638,7 @@
   ::  nothing forgets one.
   =/  enlist
     |=  [room=@t req=@t]
-    ^-  (each state-20 (list card))
+    ^-  (each state-23 (list card))
     ?:  (~(has by hosts.s) id)  [%& s]
     =/  names
       %+  skim  ~(tap in ~(key by hosts.s))

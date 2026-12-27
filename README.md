@@ -15,7 +15,7 @@ Trunk is an agent, not a library. Your app talks to it over the eyre channel lik
 **1. Check the wire before anything else.**
 
 ```
-GET /~/scry/trunk/version.json   ->  {"wire":19}
+GET /~/scry/trunk/version.json   ->  {"wire":21}
 ```
 
 A missing scry means no desk, or one too old to say. A number lower than yours means the ship needs updating. Say so. Otherwise your pokes are refused by gall, and every control in your UI looks dead for no visible reason. `lib/trunk-json.hoon` is the source of truth for every shape below, and clients mirror it by hand.
@@ -38,7 +38,11 @@ A missing scry means no desk, or one too old to say. A number lower than yours m
 {"recv": {"from": "~zod", "sig": {"ring": {"id": "..."}}}}
 ```
 
-`from` is the ames source, not a claim in the payload. The SDP should be complete, so gather ICE before you send it. There is no trickling over ames. Advertise your ship's ICE servers from `/~/scry/trunk/ice.json`.
+`from` is the ames source, not a claim in the payload. The SDP should be complete, so gather ICE before you send it. There is no trickling over ames.
+
+A client that opens `/calls` while a ship is ringing gets that `ring`, and then its `offer` if it has come (wire 21). So an app started to answer a call can answer it, though both came before it was watching. The ship keeps each caller's newest ring for a minute, or until either side settles it or you block the caller. This happens on every new watch, so a client that opens a second one can hear the same `ring` twice. Ignore a `ring` for a call you already have or have declined. An offer over 64 KB is not kept. Before wire 21 each came once, to whoever was watching.
+
+Advertise your ship's ICE servers from `/~/scry/trunk/ice.json`.
 
 ### A party line
 
@@ -121,8 +125,9 @@ An iPhone needs APNs, which speaks only HTTP/2 with ES256 tokens. Iris has neith
 ```jsonc
 // a message, or a test (title "Talon", empty whom and postId, plus "nonce")
 {"handle": "<h>", "secret": "<s>", "kind": "alert", "patp": "~ship",
- "whom": "<chat>", "postId": "<post id>", "title": "~author",
- "body": "<the first 140 characters>"}          // plus "parent" on a reply
+ "whom": "<chat>", "postId": "<post id>", "title": "<nickname or ~author>",
+ "body": "<the first 140 characters>", "author": "~author",
+ "avatar": "https://..."}   // plus "parent" on a reply
 // a notice: an alert with whom = its tag
 {"handle": "<h>", "secret": "<s>", "kind": "alert", "patp": "~ship",
  "whom": "<tag>", "postId": "", "title": "<title>", "body": "<body>",
@@ -134,6 +139,8 @@ An iPhone needs APNs, which speaks only HTTP/2 with ES256 tokens. Iris has neith
 // the app-icon count, with nothing shown
 {"handle": "<h>", "secret": "<s>", "kind": "badge", "badge": 3}
 ```
+
+Since wire 22 a message's `title` is the author's name as Talon shows it: the nickname in `%contacts`, else a comet's short name, else the `@p`. With Talon's "always show @p" setting on, nicknames are skipped. `author` is always the `@p`. `avatar` is there only when the contact has an HTTPS picture of at most 2,048 bytes of URL, and never on a message request, since nothing of a stranger's is loaded before the owner accepts. A nickname goes as one line without control characters. One that is blank, over 256 bytes or not UTF-8 is not used. The gateway may ignore both new fields. A UnifiedPush body carries none of this.
 
 For an iPhone whose `caps` include `badge`, every message and notice alert also carries `"badge": n`. `n` is `%activity`'s base notify-count, which it gives on `/v4` after each post and read. A message alert carries the count it makes, one more than the last, and `%activity`'s next fact confirms it. When the count moves without an alert, after a read on another client say, it settles for 30 seconds and then goes as a `badge` push to each iPhone told another number. A device that registers with `badge` in its `caps`, as a new device or with a new gateway or handle, gets the current count at once when the ship has one. The first device on a ship with none gets it after `%activity`'s next count.
 
@@ -150,7 +157,7 @@ Open the Trunk tile or `/apps/trunk` on your ship. The settings page requires wi
 | Party lines | `rooms.json`, `lines.json`, `guests.json` | Manage hosted lines, members and listening permissions. See lines hosted elsewhere. |
 | Guest links | `guests.json`, `rooms.json`, `sfu.json` | Make, share and revoke invites and permanent links. Set the public ship address for app links. |
 | Notifications | `debug.json` | Choose which messages, calls, reads and notices reach your devices. |
-| Apps | `debug.json`, `guests.json` | Allow hosting, control alerts and set limits for each sender. On wire 20, choose which agents can receive call events. |
+| Apps | `debug.json`, `guests.json` | Allow hosting, control alerts and set limits for each sender. On wire 20 or later, grant, revoke or remove call event permissions. |
 | Devices | `debug.json` | Check registrations, request a test push or remove a device. A push client registers its own device. |
 | Diagnostics | `debug.json` | Inspect watches, recent events and the desk hash. Copy the debug report. |
 
@@ -194,6 +201,10 @@ A ship can host calls that people with no ship join, with audio, video and scree
 A guest's Galène username is `guest-` and 24 hex digits, never an `@p`, and a readable name rides in Galène's per-user data. Show guests marked as guests. The guest page publishes the way Talon does: one `camera` stream whose one video sender carries the camera or a shared screen, no simulcast, and the `talon-video` and `talon-mute` usermessages. The live links, the apps that asked and the ship's public address (`origin`) are at `/~/scry/trunk/guests.json`. Apps' links are not listed there, so an app link's code is only in its URL. Galène must list the ship's origin in `allowOrigin` for the ship's own guest page, though not for the join page, and an https ship needs Galène behind TLS.
 
 [`docs/guest-seats.md`](docs/guest-seats.md) has the whole design, and starts with how to run a recurring meeting.
+
+### Call events for other apps (wire 20)
+
+Another agent on the ship can hear who is ringing, when a call is settled, and which party lines are open and who is on them. It watches `/events/<agent>` on `%trunk`. At `/apps/trunk`, open **Apps → Apps that hear calls**. Switch an app on or off there, or remove its entry. An installed app may ask again and reappear switched off. The feed never includes an offer, a ticket or a link. [`docs/call-events.md`](docs/call-events.md) has the facts and the rules for app authors.
 
 ### Three things that will bite you
 
@@ -283,12 +294,13 @@ gen/test-*.hoon            checks to run on a ship: test-push, test-guest and te
 gen/test-roster.hoon       a probe of the group-roster parser, which answers [%parsed ...]
 gen/token.hoon             mints a Galène token by hand, to test the signing path
 gen/trunk/policy.hoon      prints who may ring this ship
-tests/                     offline suites for the libraries, run by scripts/offline-tests.sh
+tests/                     offline suites for the libraries and the agent, run by scripts/offline-tests.sh
 scripts/                   offline tests, live ship checks and a deploy to a dev fleet ship
 test/browser/              end-to-end checks of the pages, in headless Chromium
 sidecar/                   coturn + Galène, and the listen page
 docs/design.md             how it works and why
 docs/notifications.md      how other apps send notifications through trunk
+docs/call-events.md         how other apps hear who is ringing and who is on a line
 docs/guest-seats.md        calls with people who have no ship, and recurring meetings
 AGENTS.md                  notes for coding agents working on trunk
 TESTING.md                 how to test trunk on the dev platform's fleet
