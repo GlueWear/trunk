@@ -125,8 +125,9 @@ An iPhone needs APNs, which speaks only HTTP/2 with ES256 tokens. Iris has neith
 ```jsonc
 // a message, or a test (title "Talon", empty whom and postId, plus "nonce")
 {"handle": "<h>", "secret": "<s>", "kind": "alert", "patp": "~ship",
- "whom": "<chat>", "postId": "<post id>", "title": "~author",
- "body": "<the first 140 characters>"}          // plus "parent" on a reply
+ "whom": "<chat>", "postId": "<post id>", "title": "<nickname or ~author>",
+ "body": "<the first 140 characters>", "author": "~author",
+ "avatar": "https://..."}   // plus "parent" on a reply
 // a notice: an alert with whom = its tag
 {"handle": "<h>", "secret": "<s>", "kind": "alert", "patp": "~ship",
  "whom": "<tag>", "postId": "", "title": "<title>", "body": "<body>",
@@ -138,6 +139,8 @@ An iPhone needs APNs, which speaks only HTTP/2 with ES256 tokens. Iris has neith
 // the app-icon count, with nothing shown
 {"handle": "<h>", "secret": "<s>", "kind": "badge", "badge": 3}
 ```
+
+Since wire 22 a message's `title` is the author's name as Talon shows it: the nickname in `%contacts`, else a comet's short name, else the `@p`. With Talon's "always show @p" setting on, nicknames are skipped. `author` is always the `@p`. `avatar` is there only when the contact has an HTTPS picture of at most 2,048 bytes of URL, and never on a message request, since nothing of a stranger's is loaded before the owner accepts. A nickname goes as one line without control characters. One that is blank, over 256 bytes or not UTF-8 is not used. The gateway may ignore both new fields. A UnifiedPush body carries none of this.
 
 For an iPhone whose `caps` include `badge`, every message and notice alert also carries `"badge": n`. `n` is `%activity`'s base notify-count, which it gives on `/v4` after each post and read. A message alert carries the count it makes, one more than the last, and `%activity`'s next fact confirms it. When the count moves without an alert, after a read on another client say, it settles for 30 seconds and then goes as a `badge` push to each iPhone told another number. A device that registers with `badge` in its `caps`, as a new device or with a new gateway or handle, gets the current count at once when the ship has one. The first device on a ship with none gets it after `%activity`'s next count.
 
